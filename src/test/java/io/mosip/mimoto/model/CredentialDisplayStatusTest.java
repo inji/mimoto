@@ -30,10 +30,10 @@ class CredentialDisplayStatusTest {
 
     @Test
     void should_exposeConsistentEnglishLabels() {
-        assertEquals("Revoked", CredentialDisplayStatus.REVOKED.englishLabel());
-        assertEquals("Suspended", CredentialDisplayStatus.SUSPENDED.englishLabel());
-        assertEquals("Expired", CredentialDisplayStatus.EXPIRED.englishLabel());
-        assertEquals("Pending", CredentialDisplayStatus.PENDING.englishLabel());
-        assertEquals("Valid", CredentialDisplayStatus.VALID.englishLabel());
+        assertEquals("Revoked", CredentialDisplayStatus.REVOKED.label());
+        assertEquals("Suspended", CredentialDisplayStatus.SUSPENDED.label());
+        assertEquals("Expired", CredentialDisplayStatus.EXPIRED.label());
+        assertEquals("Pending", CredentialDisplayStatus.PENDING.label());
+        assertEquals("Valid", CredentialDisplayStatus.VALID.label());
     }
 }

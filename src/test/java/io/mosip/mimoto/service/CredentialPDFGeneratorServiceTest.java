@@ -1002,7 +1002,7 @@ class CredentialPDFGeneratorServiceTest {
         mapEn.put(LdpVcV2Constants.LANGUAGE, "en");
 
         Map<String, String> mapFr = new HashMap<>();
-        mapFr.put(LdpVcV2Constants.VALUE, "Ferme Vall�e Verte");
+        mapFr.put(LdpVcV2Constants.VALUE, "Ferme Vallée Verte");
         mapFr.put(LdpVcV2Constants.LANGUAGE, "fr");
 
         Map<String, String> mapFil = new HashMap<>();
@@ -1018,7 +1018,7 @@ class CredentialPDFGeneratorServiceTest {
         String resultNullLang = (String) formatValueMethod.invoke(service, value, null); // null language, should return empty string
 
         assertEquals("Green Valley Farm", resultEn);
-        assertEquals("Ferme Vall�e Verte", resultFr);
+        assertEquals("Ferme Vallée Verte", resultFr);
         assertEquals("Bukid sa Luntiang Lambak", resultFil);
         assertEquals("", resultNoMatchingLang);
         assertEquals("", resultNullLang);
@@ -1035,7 +1035,7 @@ class CredentialPDFGeneratorServiceTest {
         mapEn.put(SdJwtVcConstants.LANGUAGE, "en");
 
         Map<String, String> mapFr = new HashMap<>();
-        mapFr.put(SdJwtVcConstants.VALUE, "Ferme Vall�e Verte");
+        mapFr.put(SdJwtVcConstants.VALUE, "Ferme Vallée Verte");
         mapFr.put(SdJwtVcConstants.LANGUAGE, "fr");
 
         Map<String, String> mapFil = new HashMap<>();
@@ -1051,7 +1051,7 @@ class CredentialPDFGeneratorServiceTest {
         String resultNullLang = (String) formatValueMethod.invoke(service, value, null); // null language, should return empty string
 
         assertEquals("Green Valley Farm", resultEn);
-        assertEquals("Ferme Vall�e Verte", resultFr);
+        assertEquals("Ferme Vallée Verte", resultFr);
         assertEquals("Bukid sa Luntiang Lambak", resultFil);
         assertEquals("", resultNoMatchingLang);
         assertEquals("", resultNullLang);
@@ -1068,7 +1068,7 @@ class CredentialPDFGeneratorServiceTest {
         mapEn.put(LdpVcV1Constants.LANGUAGE, "en");
 
         Map<String, String> mapFr = new HashMap<>();
-        mapFr.put(LdpVcV1Constants.VALUE, "Ferme Vall�e Verte");
+        mapFr.put(LdpVcV1Constants.VALUE, "Ferme Vallée Verte");
         mapFr.put(LdpVcV1Constants.LANGUAGE, "fr");
 
         Map<String, String> mapFil = new HashMap<>();
@@ -1084,7 +1084,7 @@ class CredentialPDFGeneratorServiceTest {
         String resultNullLang = (String) formatValueMethod.invoke(service, value, null); // null language, should return empty string
 
         assertEquals("Green Valley Farm", resultEn);
-        assertEquals("Ferme Vall�e Verte", resultFr);
+        assertEquals("Ferme Vallée Verte", resultFr);
         assertEquals("Bukid sa Luntiang Lambak", resultFil);
         assertEquals("", resultNoMatchingLang);
         assertEquals("", resultNullLang);

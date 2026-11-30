@@ -480,21 +480,13 @@ public class CredentialPDFGeneratorService {
             }
             String credentialJsonString = objectMapper.writeValueAsString(credentialPayload);
 
-            // Generate the QR code data to embed into the SVG.
+            // Generate the QR code data to embed into the SVG for Online Sharing
             String qrCodeData = null;
             if (QRCodeType.OnlineSharing.equals(issuerDTO.getQr_code_type())) {
                 qrCodeData = buildOnlineSharingQrData(vcCredentialResponse, dataShareUrl);
                 log.info("OnlineSharing SVG QR payload length: {}", qrCodeData.length());
                 if (qrCodeData.length() >= allowedQRDataSizeLimit) {
                     log.warn("OnlineSharing SVG QR payload exceeds allowed size limit {}. Skipping QR embedding.", allowedQRDataSizeLimit);
-                    qrCodeData = null;
-                }
-            } else if (QRCodeType.EmbeddedVC.equals(issuerDTO.getQr_code_type())) {
-                String claim169Qr = extractClaim169Qr(vcCredentialResponse);
-                qrCodeData = claim169Qr.isEmpty() ? objectMapper.writeValueAsString(vcCredentialResponse.getCredential()) : claim169Qr;
-                log.info("EmbeddedVC SVG QR payload length: {}", qrCodeData.length());
-                if (qrCodeData.length() >= allowedQRDataSizeLimit) {
-                    log.warn("EmbeddedVC SVG QR payload exceeds allowed size limit {}. Skipping QR embedding.", allowedQRDataSizeLimit);
                     qrCodeData = null;
                 }
             }

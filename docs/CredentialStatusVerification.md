@@ -4,7 +4,9 @@
 **Components:** Mimoto, `vc-verifier`  
 **Date:** 22 November 2026
 
-When a credential is downloaded, and again when status is refreshed for a stored credential, Mimoto uses `vc-verifier` to check revocation and suspension against the issuer’s Token Status List when the credential includes a status pointer. `vc-verifier` reads that pointer, fetches and validates the status list CWT, and returns a purpose map. On success, Mimoto stores that map. Credentials with no status list reference are stored as usual. If a status list is referenced but cannot be validated during download, the credential is still stored without status checks. Crypto or malformed-credential failures still block download. During refresh, the previously stored status is left unchanged when the status list cannot be validated.
+When a credential is downloaded, and again when status is refreshed for a stored credential, Mimoto uses `vc-verifier` to check revocation and suspension when the credential includes a status pointer. This applies to both **`ldp_vc`** and **`mso_mdoc`**. `vc-verifier` reads the format-specific status pointer, fetches and validates the status list, and returns a purpose map. On success, Mimoto stores that map. Credentials with no status list reference are stored as usual. If a status list is referenced but cannot be validated during download, the credential is still stored without status checks. Crypto or malformed-credential failures still block download. During refresh, the previously stored status is left unchanged when the status list cannot be validated.
+
+For **LDP VC** revocation / status-list behaviour (Status List 2021, `credentialStatus`, bit interpretation), see [inji-wallet revocation-support.md](https://github.com/inji/inji-wallet/blob/master/docs/revocation-support.md). The sections below focus on the shared Mimoto / `vc-verifier` flow and on **mso_mdoc** Token Status List details.
 
 ## Scope
 
@@ -23,19 +25,19 @@ When a credential is downloaded, and again when status is refreshed for a stored
 
 | Component | Owns |
 |---|---|
-| `vc-verifier` | Crypto verification, read MSO `{uri, idx}`, GET the status list CWT, validate the CWT, read the status bit, return a purpose map. HTTP for the status URI is handled here (`NetworkManagerClient.sendHTTPRequestBytes`). |
-| Mimoto | Invoke `vc-verifier` during credential download and status refresh, persist the returned purpose map for logged-in users, and apply wallet vs guest policy |
+| `vc-verifier` | Crypto verification; for `mso_mdoc` read MSO `{uri, idx}` and validate Token Status List CWT; for `ldp_vc` read `credentialStatus` and validate the status list; return a purpose map. HTTP for the status URI is handled here. |
+| Mimoto | Invoke `vc-verifier` during credential download and status refresh (same call for `ldp_vc` and `mso_mdoc`), persist the returned purpose map for logged-in users, and apply wallet vs guest policy |
 | Inji Web | Show stored status (`valid` per purpose, `isExpired`) or retry when status is unavailable |
 
 ## 2. Download flow
 
 ```text
 Issuer
-  sign mDoc MSO
-  put status.status_list { uri, idx } in the MSO
-  publish Token Status List CWT at uri
+  ldp_vc:    put credentialStatus on the VC
+  mso_mdoc:  put status.status_list { uri, idx } in the signed MSO
+  publish status list at the referenced URI
         |
-        |  OpenID4VCI  (format = mso_mdoc, credential = base64url CBOR)
+        |  OpenID4VCI  (format = ldp_vc | mso_mdoc)
         v
 Mimoto  CredentialServiceImpl.storeDownloadedCredential()
   processor.downloadCredential(...)
@@ -43,7 +45,7 @@ Mimoto  CredentialServiceImpl.storeDownloadedCredential()
         |
         v
       CredentialsVerifier.verifyAndGetCredentialStatus(cred, format, purposes)
-        // one call: crypto + status for any format
+        // one call: crypto + status for ldp_vc and mso_mdoc
         // purposes from mosip.inji.credential.status.purpose-list
         |
         |  verificationStatus == false
@@ -68,6 +70,12 @@ Inji Web
 In guest mode, Mimoto still downloads the credential and runs the same `verify()` call, then puts the result in the PDF only. The credential is not stored. Signature or other crypto failure still fails the request.
 
 ## 3. What is in the credential
+
+### `ldp_vc`
+
+Status is carried in the VC’s `credentialStatus` entry. For field layout, fetch/decode flow, and bit interpretation for LDP VC revocation, see [inji-wallet revocation-support.md](https://github.com/inji/inji-wallet/blob/master/docs/revocation-support.md).
+
+### `mso_mdoc`
 
 For an `mso_mdoc` credential, the credential field is a base64url CBOR IssuerSigned document (ISO Shape A). Status lives in the signed MSO, so `uri` and `idx` cannot be changed without breaking `issuerAuth`.
 
@@ -240,6 +248,8 @@ Inji Web does not fetch the list. It consumes the wallet APIs.
 ## 9. References
 
 - [inji-wallet#2606](https://github.com/inji/inji-wallet/issues/2606)
+- [inji-wallet revocation-support.md](https://github.com/inji/inji-wallet/blob/master/docs/revocation-support.md) — LDP VC revocation details
+- [W3C Bitstring Status List](https://www.w3.org/TR/vc-bitstring-status-list/) — LDP VC status lists
 - [IETF Token Status List draft 21](https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-21.html) — holder may fetch §1, §8; values §7.1; verify credential first §8.3
 - [ISO/IEC 18013-5:2021](https://mosip.atlassian.net/wiki/spaces/Inji/pages/1547206743/Reference+Resources) — MSO / `issuerAuth`
 - [ISO/IEC 18013-5 edition 2 / mdoc status lists](https://github.com/eu-digital-identity-wallet/eudi-doc-standards-and-technical-specifications/issues/84#:~:text=The%20first%20edition,List+for+mdocs.)

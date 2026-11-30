@@ -12,18 +12,18 @@ public enum CredentialDisplayStatus {
     EXPIRED("Expired"),
     PENDING("Pending");
 
-    private final String englishLabel;
+    private final String label;
 
-    CredentialDisplayStatus(String englishLabel) {
-        this.englishLabel = englishLabel;
+    CredentialDisplayStatus(String label) {
+        this.label = label;
     }
 
     public String key() {
         return name().toLowerCase(Locale.ROOT);
     }
 
-    public String englishLabel() {
-        return englishLabel;
+    public String label() {
+        return label;
     }
 
     public static CredentialDisplayStatus fromKey(String statusKey) {

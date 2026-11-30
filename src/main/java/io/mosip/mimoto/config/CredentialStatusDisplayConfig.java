@@ -41,6 +41,7 @@ public class CredentialStatusDisplayConfig {
         String mediaType = statusIcon.endsWith(".png") ? "image/png" : "image/svg+xml";
         try (InputStream in = getClass().getResourceAsStream("/status-icons/" + statusIcon)) {
             if (in == null) {
+                log.warn("Status icon resource not found: {}", statusIcon);
                 return "";
             }
             return "data:" + mediaType + ";base64," + Base64.getEncoder().encodeToString(in.readAllBytes());
@@ -100,7 +101,7 @@ public class CredentialStatusDisplayConfig {
                 case PENDING -> "நிலுவையில்";
                 case VALID -> "செல்லுபடியான";
             };
-            default -> resolvedStatus.englishLabel();
+            default -> resolvedStatus.label();
         };
     }
 

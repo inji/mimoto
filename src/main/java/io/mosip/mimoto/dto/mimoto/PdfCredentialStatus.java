@@ -33,7 +33,7 @@ public class PdfCredentialStatus {
     }
 
     public String displayValue() {
-        return status().englishLabel();
+        return status().label();
     }
 
     private boolean hasInvalidPurpose(String purpose) {
