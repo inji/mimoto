@@ -86,3 +86,47 @@ IssuersAuthorize:
       output: '{
   "responseCode": "200"
 }'
+
+   Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_ForNeg_InvalidWallet_sid:
+      endPoint: /v1/mimoto/issuers/{issuerId}/authorize
+      description: Create a fresh Google-login Mock SD-JWT session for the invalid wallet scenario
+      uniqueIdentifier: TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_05
+      role: userDefinedCookie
+      restMethod: post
+      additionalDependencies: TC_Mimoto_GoogleLoginToken_01,TC_Mimoto_UnlockWallet_01
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorize
+      outputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorizeResult
+      input: '{
+  "issuerId": "Mock",
+  "redirectUri": "$INJIREDIRECTURI$",
+  "credentialConfigurationId": "MockVerifiableCredential_SD_JWT",
+  "uiLocales": "en",
+  "cookie": "$ID:GoogleLoginToken_all_Valid_Smoke_sessionCookie$",
+  "cookieName": "SESSION"
+}'
+      output: '{
+  "responseCode": "200"
+}'
+
+   Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_ForNeg_InvalidState_sid:
+      endPoint: /v1/mimoto/issuers/{issuerId}/authorize
+      description: Create a fresh Google-login Mock SD-JWT session for the invalid state scenario
+      uniqueIdentifier: TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_06
+      role: userDefinedCookie
+      restMethod: post
+      additionalDependencies: TC_Mimoto_GoogleLoginToken_01,TC_Mimoto_UnlockWallet_01
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorize
+      outputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorizeResult
+      input: '{
+  "issuerId": "Mock",
+  "redirectUri": "$INJIREDIRECTURI$",
+  "credentialConfigurationId": "MockVerifiableCredential_SD_JWT",
+  "uiLocales": "en",
+  "cookie": "$ID:GoogleLoginToken_all_Valid_Smoke_sessionCookie$",
+  "cookieName": "SESSION"
+}'
+      output: '{
+  "responseCode": "200"
+}'

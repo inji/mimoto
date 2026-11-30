@@ -82,3 +82,87 @@ AuthenticateUser:
     "sendOtpResTemplate": "esignet/SendOtp/SendOtpResult"
   }
 }'
+
+   Mimoto_ESignet_AuthenticateUser_GoogleLogin_MockSdJwt_03:
+      endPoint: /v1/esignet/authorization/authenticate
+      description: Authenticate the Google-login user for the Mock SD-JWT invalid wallet scenario
+      uniqueIdentifier: TC_Mimoto_AuthenticateUser_GoogleLogin_MockSdJwt_03
+      role: resident
+      restMethod: post
+      checkErrorsOnlyInResponse: true
+      validityCheckRequired: true
+      additionalDependencies: TC_Mimoto_OAuthDetailsRequest_GoogleLogin_MockSdJwt_03,TC_Mimoto_AddIdentity_MockSdJwt_01
+      inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/AuthenticateUser/AuthenticateUser
+      outputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/AuthenticateUser/AuthenticateUserResult
+      input: '{
+  "encodedHash": "$ID:ESignet_OAuthDetailsRequest_GoogleLogin_MockSdJwt_03_sid_encodedResp$",
+  "requestTime": "$TIMESTAMP$",
+  "transactionId": "$ID:ESignet_OAuthDetailsRequest_GoogleLogin_MockSdJwt_03_sid_transactionId$",
+  "individualId": "$ID:AddIdentity_MockSdJwt_smoke_Pos_INDIVIDUALID$",
+  "authFactorType": "OTP",
+  "challenge": "111111",
+  "sendOtp": {
+    "encodedHash": "$ID:ESignet_OAuthDetailsRequest_GoogleLogin_MockSdJwt_03_sid_encodedResp$",
+    "requestTime": "$TIMESTAMP$",
+    "transactionId": "$ID:ESignet_OAuthDetailsRequest_GoogleLogin_MockSdJwt_03_sid_transactionId$",
+    "individualId": "$ID:AddIdentity_MockSdJwt_smoke_Pos_INDIVIDUALID$",
+    "otpChannels": [
+      {
+        "channel": "email"
+      },
+      {
+        "channel": "phone"
+      }
+    ],
+    "sendOtpReqTemplate": "mimoto/SendOtpEsignet/SendOtp",
+    "sendOtpEndPoint": "/v1/esignet/authorization/send-otp"
+  }
+}'
+      output: '{
+  "transactionId": "$ID:ESignet_OAuthDetailsRequest_GoogleLogin_MockSdJwt_03_sid_transactionId$",
+  "sendOtpResp": {
+    "sendOtpResTemplate": "esignet/SendOtp/SendOtpResult"
+  }
+}'
+
+   Mimoto_ESignet_AuthenticateUser_GoogleLogin_MockSdJwt_04:
+      endPoint: /v1/esignet/authorization/authenticate
+      description: Authenticate the Google-login user for the Mock SD-JWT invalid state scenario
+      uniqueIdentifier: TC_Mimoto_AuthenticateUser_GoogleLogin_MockSdJwt_04
+      role: resident
+      restMethod: post
+      checkErrorsOnlyInResponse: true
+      validityCheckRequired: true
+      additionalDependencies: TC_Mimoto_OAuthDetailsRequest_GoogleLogin_MockSdJwt_04,TC_Mimoto_AddIdentity_MockSdJwt_01
+      inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/AuthenticateUser/AuthenticateUser
+      outputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/AuthenticateUser/AuthenticateUserResult
+      input: '{
+  "encodedHash": "$ID:ESignet_OAuthDetailsRequest_GoogleLogin_MockSdJwt_04_sid_encodedResp$",
+  "requestTime": "$TIMESTAMP$",
+  "transactionId": "$ID:ESignet_OAuthDetailsRequest_GoogleLogin_MockSdJwt_04_sid_transactionId$",
+  "individualId": "$ID:AddIdentity_MockSdJwt_smoke_Pos_INDIVIDUALID$",
+  "authFactorType": "OTP",
+  "challenge": "111111",
+  "sendOtp": {
+    "encodedHash": "$ID:ESignet_OAuthDetailsRequest_GoogleLogin_MockSdJwt_04_sid_encodedResp$",
+    "requestTime": "$TIMESTAMP$",
+    "transactionId": "$ID:ESignet_OAuthDetailsRequest_GoogleLogin_MockSdJwt_04_sid_transactionId$",
+    "individualId": "$ID:AddIdentity_MockSdJwt_smoke_Pos_INDIVIDUALID$",
+    "otpChannels": [
+      {
+        "channel": "email"
+      },
+      {
+        "channel": "phone"
+      }
+    ],
+    "sendOtpReqTemplate": "mimoto/SendOtpEsignet/SendOtp",
+    "sendOtpEndPoint": "/v1/esignet/authorization/send-otp"
+  }
+}'
+      output: '{
+  "transactionId": "$ID:ESignet_OAuthDetailsRequest_GoogleLogin_MockSdJwt_04_sid_transactionId$",
+  "sendOtpResp": {
+    "sendOtpResTemplate": "esignet/SendOtp/SendOtpResult"
+  }
+}'
