@@ -1,5 +1,6 @@
 package io.mosip.mimoto.dto.mimoto;
 
+import io.mosip.mimoto.model.CredentialDisplayStatus;
 import io.mosip.mimoto.model.CredentialStatusCheck;
 import lombok.Value;
 
@@ -14,17 +15,25 @@ public class PdfCredentialStatus {
         return new PdfCredentialStatus(statusChecks == null ? List.of() : statusChecks, expired);
     }
 
-    public String displayValue() {
+    public CredentialDisplayStatus status() {
         if (hasInvalidPurpose("revocation")) {
-            return "Revoked";
+            return CredentialDisplayStatus.REVOKED;
         }
         if (hasInvalidPurpose("suspension")) {
-            return "Suspended";
+            return CredentialDisplayStatus.SUSPENDED;
         }
         if (Boolean.TRUE.equals(expired)) {
-            return "Expired";
+            return CredentialDisplayStatus.EXPIRED;
         }
-        return "Valid";
+        return CredentialDisplayStatus.VALID;
+    }
+
+    public String statusKey() {
+        return status().key();
+    }
+
+    public String displayValue() {
+        return status().englishLabel();
     }
 
     private boolean hasInvalidPurpose(String purpose) {

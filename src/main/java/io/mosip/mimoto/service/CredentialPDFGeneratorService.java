@@ -29,6 +29,7 @@ import io.mosip.mimoto.dto.mimoto.CredentialsSupportedResponse;
 import io.mosip.mimoto.dto.mimoto.PdfCredentialStatus;
 import io.mosip.mimoto.dto.mimoto.VCCredentialResponse;
 import io.mosip.mimoto.dto.openid.presentation.PresentationDefinitionDTO;
+import io.mosip.mimoto.model.CredentialDisplayStatus;
 import io.mosip.mimoto.model.QRCodeType;
 import io.mosip.mimoto.service.impl.PresentationServiceImpl;
 import io.mosip.mimoto.util.LocaleUtils;
@@ -57,6 +58,8 @@ import java.util.stream.Stream;
 @Slf4j
 @Service
 public class CredentialPDFGeneratorService {
+
+    private static final String STATUS_NAMESPACE_KEY = "CredentialStatus";
 
     private record SelectedFace(String key, String face) {}
 
@@ -111,7 +114,7 @@ public class CredentialPDFGeneratorService {
         // Check if the credential can support SVG based rendering
         if (isSvgBasedRenderingSupported(vcCredentialResponse)) {
             log.info("Detected LDP VC v2 credential with svg template, using InjiVcRenderer for PDF generation");
-            return generatePdfUsingSvgTemplate(vcCredentialResponse, issuerDTO, dataShareUrl, pdfStatus);
+            return generatePdfUsingSvgTemplate(vcCredentialResponse, issuerDTO, dataShareUrl, locale, pdfStatus);
         } else {
             log.info("Using v1 data model flow for credential");
             // Get the appropriate processor based on format
@@ -177,10 +180,10 @@ public class CredentialPDFGeneratorService {
         data.put("backgroundImage", backgroundImage);
         data.put("titleName", credentialSupportedType);
         data.put("face", selectedFace.face());
-        String status = pdfStatus.displayValue();
-        data.put("status", status);
-        data.put("statusIcon", credentialStatusDisplayConfig.statusIconDataUri(status));
-        data.put("statusColor", credentialStatusDisplayConfig.statusColor(status));
+        CredentialDisplayStatus displayStatus = pdfStatus.status();
+        data.put("status", credentialStatusDisplayConfig.statusLabel(displayStatus, userLocale));
+        data.put("statusIcon", credentialStatusDisplayConfig.statusIconDataUri(displayStatus));
+        data.put("statusColor", credentialStatusDisplayConfig.statusColor(displayStatus));
         return data;
     }
 
@@ -457,33 +460,41 @@ public class CredentialPDFGeneratorService {
         return false;
     }
 
-    private ByteArrayInputStream generatePdfUsingSvgTemplate(VCCredentialResponse vcCredentialResponse, IssuerDTO issuerDTO, String dataShareUrl, PdfCredentialStatus pdfStatus) {
+    private ByteArrayInputStream generatePdfUsingSvgTemplate(VCCredentialResponse vcCredentialResponse, IssuerDTO issuerDTO, String dataShareUrl, String locale, PdfCredentialStatus pdfStatus) {
         try {
             Object credentialPayload = vcCredentialResponse.getCredential();
-            // Copy the VC and set credentialSubject status, color, and icon so issuer SVG
-            // placeholders can render the same Status row as the HTML PDF.
+            // Copy the VC and set namespaced display status so issuer SVG placeholders can
+            // render status without overwriting original credentialSubject claims.
             if (credentialPayload instanceof Map<?, ?> credentialMap) {
                 Map<String, Object> credential = new LinkedHashMap<>();
                 credentialMap.forEach((key, value) -> credential.put(String.valueOf(key), value));
                 Object credentialSubject = credential.get("credentialSubject");
                 if (credentialSubject instanceof List<?> subjects) {
                     credential.put("credentialSubject", subjects.stream()
-                            .map(item -> enrichSubjectWithStatus(item, pdfStatus))
+                            .map(item -> enrichSubjectWithStatus(item, locale, pdfStatus))
                             .toList());
                 } else {
-                    credential.put("credentialSubject", enrichSubjectWithStatus(credentialSubject, pdfStatus));
+                    credential.put("credentialSubject", enrichSubjectWithStatus(credentialSubject, locale, pdfStatus));
                 }
                 credentialPayload = credential;
             }
             String credentialJsonString = objectMapper.writeValueAsString(credentialPayload);
 
-            // Generate the QR code data to embed into the svg for Online Sharing
+            // Generate the QR code data to embed into the SVG.
             String qrCodeData = null;
             if (QRCodeType.OnlineSharing.equals(issuerDTO.getQr_code_type())) {
                 qrCodeData = buildOnlineSharingQrData(vcCredentialResponse, dataShareUrl);
                 log.info("OnlineSharing SVG QR payload length: {}", qrCodeData.length());
                 if (qrCodeData.length() >= allowedQRDataSizeLimit) {
                     log.warn("OnlineSharing SVG QR payload exceeds allowed size limit {}. Skipping QR embedding.", allowedQRDataSizeLimit);
+                    qrCodeData = null;
+                }
+            } else if (QRCodeType.EmbeddedVC.equals(issuerDTO.getQr_code_type())) {
+                String claim169Qr = extractClaim169Qr(vcCredentialResponse);
+                qrCodeData = claim169Qr.isEmpty() ? objectMapper.writeValueAsString(vcCredentialResponse.getCredential()) : claim169Qr;
+                log.info("EmbeddedVC SVG QR payload length: {}", qrCodeData.length());
+                if (qrCodeData.length() >= allowedQRDataSizeLimit) {
+                    log.warn("EmbeddedVC SVG QR payload exceeds allowed size limit {}. Skipping QR embedding.", allowedQRDataSizeLimit);
                     qrCodeData = null;
                 }
             }
@@ -512,15 +523,17 @@ public class CredentialPDFGeneratorService {
         }
     }
 
-    private Map<String, Object> enrichSubjectWithStatus(Object subjectPayload, PdfCredentialStatus pdfStatus) {
+    private Map<String, Object> enrichSubjectWithStatus(Object subjectPayload, String locale, PdfCredentialStatus pdfStatus) {
         Map<String, Object> subject = new LinkedHashMap<>();
         if (subjectPayload instanceof Map<?, ?> subjectMap) {
             subjectMap.forEach((key, value) -> subject.put(String.valueOf(key), value));
         }
-        String status = pdfStatus.displayValue();
-        subject.put("status", status);
-        subject.put("statusColor", credentialStatusDisplayConfig.statusColor(status));
-        subject.put("statusIcon", credentialStatusDisplayConfig.statusIconDataUri(status));
+        CredentialDisplayStatus displayStatus = pdfStatus.status();
+        Map<String, Object> namespacedStatus = new LinkedHashMap<>();
+        namespacedStatus.put("value", credentialStatusDisplayConfig.statusLabel(displayStatus, locale));
+        namespacedStatus.put("color", credentialStatusDisplayConfig.statusColor(displayStatus));
+        namespacedStatus.put("icon", credentialStatusDisplayConfig.statusIconDataUri(displayStatus));
+        subject.put(STATUS_NAMESPACE_KEY, namespacedStatus);
         return subject;
     }
 }

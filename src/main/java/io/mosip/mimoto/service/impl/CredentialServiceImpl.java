@@ -188,7 +188,14 @@ public class CredentialServiceImpl implements CredentialService {
         VCDownloadHandler processor = vcDownloadHandlerFactory.getHandler(issuerConfig.getWellKnownResponse().getVersion());
         VCCredentialResponse vcCredentialResponse = processor.downloadCredential(issuerConfig.getIssuerDTO(), credentialConfigurationId, issuerConfig.getWellKnownResponse(), tokenResponse, walletId, base64Key, true, dPoPProof);
 
-        CredentialVerificationResult verificationResult = verifyCredential(vcCredentialResponse, issuerId, credentialConfigurationId);
+        CredentialVerificationResult verificationResult;
+        try {
+            verificationResult = verifyCredential(vcCredentialResponse, issuerId, credentialConfigurationId);
+        } catch (CredentialStatusException e) {
+            log.info("Status list unavailable during download; storing credential without statusChecks for issuerId: {}, credentialConfigurationId: {}, detail: {}",
+                    issuerId, credentialConfigurationId, e.getMessage());
+            verificationResult = new CredentialVerificationResult(List.of(), e.isExpired());
+        }
 
         String encryptedCredentialData = processAndEncryptCredential(vcCredentialResponse, base64Key, issuerId, credentialConfigurationId);
         VerifiableCredential savedCredential = saveCredential(walletId, encryptedCredentialData, issuerId, credentialConfigurationId, verificationResult);

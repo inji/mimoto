@@ -174,6 +174,8 @@ class CredentialPDFGeneratorServiceTest {
     @Test
     void should_generatePdf_when_storedStatusChecksAreProvided() throws Exception {
         when(credentialFormatHandlerFactory.getHandler("ldp_vc")).thenReturn(credentialFormatHandler);
+        when(credentialFormatHandler.extractCredentialClaims(vcCredentialResponse))
+                .thenReturn(Map.of("name", "John Doe"));
         when(utilities.getCredentialSupportedTemplateString(anyString(), anyString()))
                 .thenReturn("<html><body>Status: $status</body></html>");
         issuerDTO.setQr_code_type(QRCodeType.None);
@@ -203,6 +205,47 @@ class CredentialPDFGeneratorServiceTest {
                 "", "2025-12-31", "en", pdfStatus);
 
         assertNotNull(result);
+    }
+
+    @Test
+    void should_localizeStatusLabel_forFrenchLocale() throws Exception {
+        when(credentialFormatHandlerFactory.getHandler("ldp_vc")).thenReturn(credentialFormatHandler);
+        when(credentialFormatHandler.extractCredentialClaims(vcCredentialResponse))
+                .thenReturn(Map.of("name", "John Doe"));
+        issuerDTO.setQr_code_type(QRCodeType.None);
+
+        Map<String, Object> data = ReflectionTestUtils.invokeMethod(
+                credentialPDFGeneratorService,
+                "getPdfResourceFromVcProperties",
+                new LinkedHashMap<String, Map<CredentialIssuerDisplayResponse, Object>>(),
+                credentialsSupportedResponse,
+                vcCredentialResponse,
+                issuerDTO,
+                "",
+                "2025-12-31",
+                "fr",
+                PdfCredentialStatus.of(List.of(), false));
+
+        assertNotNull(data);
+        assertEquals("Valide", data.get("status"));
+    }
+
+    @Test
+    void should_namespaceSvgStatusWithoutOverwritingIssuerStatusClaim() throws Exception {
+        Map<String, Object> subject = ReflectionTestUtils.invokeMethod(
+                credentialPDFGeneratorService,
+                "enrichSubjectWithStatus",
+                Map.of("status", "Employed", "name", "John Doe"),
+                "en",
+                PdfCredentialStatus.of(List.of(), false));
+
+        assertNotNull(subject);
+        assertEquals("Employed", subject.get("status"));
+        assertTrue(subject.get("CredentialStatus") instanceof Map<?, ?>);
+        Map<?, ?> namespacedStatus = (Map<?, ?>) subject.get("CredentialStatus");
+        assertEquals("Valid", namespacedStatus.get("value"));
+        assertEquals("#2E7D32", namespacedStatus.get("color"));
+        assertTrue(namespacedStatus.get("icon").toString().startsWith("data:image/"));
     }
 
     @Test
@@ -292,7 +335,8 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "http://datashare.datashare/v1/datashare/get/static-policyid/static-subscriberid/test", "", "en");
+                    "http://datashare.datashare/v1/datashare/get/static-policyid/static-subscriberid/test", "", "en",
+                    PdfCredentialStatus.of(List.of(), false));
 
             assertNotNull(result);
             mocked.verify(() -> Utilities.encodeToString(any(), anyString()), never());
