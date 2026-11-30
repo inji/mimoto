@@ -413,3 +413,98 @@ IssuersAuthorize:
       output: '{
   "responseCode": "200"
 }'
+
+   Mimoto_IssuersAuthorize_MockSdJwt_All_Valid_Smoke_sid:
+      endPoint: /v1/mimoto/issuers/{issuerId}/authorize
+      description: Create an authorization session for the guest Mock dc+sd-jwt credential download flow
+      uniqueIdentifier: TC_Mimoto_IssuersAuthorize_MockSdJwt_01
+      role: userDefinedCookie
+      restMethod: post
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/IssuersAuthorize/IssuersAuthorize
+      outputTemplate: mimoto/responseCode
+      input: '{
+  "issuerId": "Mock",
+  "redirectUri": "$INJIREDIRECTURI$",
+  "credentialConfigurationId": "MockVerifiableCredential_SD_JWT",
+  "uiLocales": "en"
+}'
+      output: '{
+  "responseCode": "200"
+}'
+
+   Mimoto_IssuersAuthorize_MockSdJwt_ForNeg_Issuer_sid:
+      endPoint: /v1/mimoto/issuers/{issuerId}/authorize
+      description: Create a fresh Mock SD-JWT authorization session for the invalid issuer download scenario
+      uniqueIdentifier: TC_Mimoto_IssuersAuthorize_MockSdJwt_02
+      role: userDefinedCookie
+      restMethod: post
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/IssuersAuthorize/IssuersAuthorize
+      outputTemplate: mimoto/responseCode
+      input: '{
+  "issuerId": "Mock",
+  "redirectUri": "$INJIREDIRECTURI$",
+  "credentialConfigurationId": "MockVerifiableCredential_SD_JWT",
+  "uiLocales": "en"
+}'
+      output: '{
+  "responseCode": "200"
+}'
+
+   Mimoto_IssuersAuthorize_MockSdJwt_ForNeg_AuthCode_sid:
+      endPoint: /v1/mimoto/issuers/{issuerId}/authorize
+      description: Create a fresh Mock SD-JWT authorization session for the invalid authorization code scenario
+      uniqueIdentifier: TC_Mimoto_IssuersAuthorize_MockSdJwt_03
+      role: userDefinedCookie
+      restMethod: post
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/IssuersAuthorize/IssuersAuthorize
+      outputTemplate: mimoto/responseCode
+      input: '{
+  "issuerId": "Mock",
+  "redirectUri": "$INJIREDIRECTURI$",
+  "credentialConfigurationId": "MockVerifiableCredential_SD_JWT",
+  "uiLocales": "en"
+}'
+      output: '{
+  "responseCode": "200"
+}'
+
+   Mimoto_IssuersAuthorize_MockSdJwt_ForNeg_Credential_sid:
+      endPoint: /v1/mimoto/issuers/{issuerId}/authorize
+      description: Create a fresh Mock SD-JWT authorization session for the invalid credential configuration scenario
+      uniqueIdentifier: TC_Mimoto_IssuersAuthorize_MockSdJwt_04
+      role: userDefinedCookie
+      restMethod: post
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/IssuersAuthorize/IssuersAuthorize
+      outputTemplate: mimoto/responseCode
+      input: '{
+  "issuerId": "Mock",
+  "redirectUri": "$INJIREDIRECTURI$",
+  "credentialConfigurationId": "MockVerifiableCredential_SD_JWT",
+  "uiLocales": "en"
+}'
+      output: '{
+  "responseCode": "200"
+}'
+
+   Mimoto_IssuersAuthorize_MockSdJwt_ForNeg_EmptyCode_sid:
+      endPoint: /v1/mimoto/issuers/{issuerId}/authorize
+      description: Create a fresh Mock SD-JWT authorization session for the empty authorization code scenario
+      uniqueIdentifier: TC_Mimoto_IssuersAuthorize_MockSdJwt_05
+      role: userDefinedCookie
+      restMethod: post
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/IssuersAuthorize/IssuersAuthorize
+      outputTemplate: mimoto/responseCode
+      input: '{
+  "issuerId": "Mock",
+  "redirectUri": "$INJIREDIRECTURI$",
+  "credentialConfigurationId": "MockVerifiableCredential_SD_JWT",
+  "uiLocales": "en"
+}'
+      output: '{
+  "responseCode": "200"
+}'

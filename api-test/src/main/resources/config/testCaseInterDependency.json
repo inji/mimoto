@@ -1058,5 +1058,137 @@
     "TC_Mimoto_IssuersAuthorize_GoogleLogin_MockMdl_04": [
         "TC_Mimoto_GoogleLoginToken_01",
         "TC_Mimoto_UnlockWallet_01"
+    ],
+    "TC_Mimoto_OAuthDetailsRequest_MockSdJwt_01": [
+        "TC_Mimoto_IssuersAuthorize_MockSdJwt_01"
+    ],
+    "TC_Mimoto_AuthenticateUser_MockSdJwt_01": [
+        "TC_Mimoto_OAuthDetailsRequest_MockSdJwt_01",
+        "TC_Mimoto_AddIdentity_MockSdJwt_01"
+    ],
+    "TC_Mimoto_AuthorizationCode_MockSdJwt_01": [
+        "TC_Mimoto_AuthenticateUser_MockSdJwt_01",
+        "TC_Mimoto_OAuthDetailsRequest_MockSdJwt_01"
+    ],
+    "TC_Mimoto_OAuthDetailsRequest_MockSdJwt_02": [
+        "TC_Mimoto_IssuersAuthorize_MockSdJwt_04"
+    ],
+    "TC_Mimoto_AuthenticateUser_MockSdJwt_02": [
+        "TC_Mimoto_OAuthDetailsRequest_MockSdJwt_02",
+        "TC_Mimoto_AddIdentity_MockSdJwt_01"
+    ],
+    "TC_Mimoto_AuthorizationCode_MockSdJwt_02": [
+        "TC_Mimoto_AuthenticateUser_MockSdJwt_02",
+        "TC_Mimoto_OAuthDetailsRequest_MockSdJwt_02"
+    ],
+    "TC_Mimoto_OAuthDetailsRequest_MockSdJwt_03": [
+        "TC_Mimoto_IssuersAuthorize_MockSdJwt_02"
+    ],
+    "TC_Mimoto_AuthenticateUser_MockSdJwt_03": [
+        "TC_Mimoto_OAuthDetailsRequest_MockSdJwt_03",
+        "TC_Mimoto_AddIdentity_MockSdJwt_01"
+    ],
+    "TC_Mimoto_AuthorizationCode_MockSdJwt_03": [
+        "TC_Mimoto_AuthenticateUser_MockSdJwt_03",
+        "TC_Mimoto_OAuthDetailsRequest_MockSdJwt_03"
+    ],
+    "TC_Mimoto_DownloadIssuerCredential_MockSdJwt_01": [
+        "TC_Mimoto_AuthorizationCode_MockSdJwt_01",
+        "TC_Mimoto_IssuersAuthorize_MockSdJwt_01"
+    ],
+    "TC_Mimoto_DownloadIssuerCredential_MockSdJwt_02": [
+        "TC_Mimoto_AuthorizationCode_MockSdJwt_02",
+        "TC_Mimoto_IssuersAuthorize_MockSdJwt_04"
+    ],
+    "TC_Mimoto_DownloadIssuerCredential_MockSdJwt_03": [
+        "TC_Mimoto_AuthorizationCode_MockSdJwt_03",
+        "TC_Mimoto_IssuersAuthorize_MockSdJwt_02"
+    ],
+    "TC_Mimoto_DownloadIssuerCredential_MockSdJwt_04": [
+        "TC_Mimoto_IssuersAuthorize_MockSdJwt_03"
+    ],
+    "TC_Mimoto_DownloadIssuerCredential_MockSdJwt_05": [
+        "TC_Mimoto_AuthorizationCode_MockSdJwt_01",
+        "TC_Mimoto_IssuersAuthorize_MockSdJwt_01",
+        "TC_Mimoto_DownloadIssuerCredential_MockSdJwt_01"
+    ],
+    "TC_Mimoto_DownloadIssuerCredential_MockSdJwt_06": [
+        "TC_Mimoto_IssuersAuthorize_MockSdJwt_05"
+    ],
+    "TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_01": [
+        "TC_Mimoto_GoogleLoginToken_01",
+        "TC_Mimoto_UnlockWallet_01"
+    ],
+    "TC_Mimoto_OAuthDetailsRequest_GoogleLogin_MockSdJwt_01": [
+        "TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_01"
+    ],
+    "TC_Mimoto_AuthenticateUser_GoogleLogin_MockSdJwt_01": [
+        "TC_Mimoto_OAuthDetailsRequest_GoogleLogin_MockSdJwt_01",
+        "TC_Mimoto_AddIdentity_MockSdJwt_01"
+    ],
+    "TC_Mimoto_AuthorizationCode_GoogleLogin_MockSdJwt_01": [
+        "TC_Mimoto_AuthenticateUser_GoogleLogin_MockSdJwt_01",
+        "TC_Mimoto_OAuthDetailsRequest_GoogleLogin_MockSdJwt_01"
+    ],
+    "TC_Mimoto_OAuthDetailsRequest_GoogleLogin_MockSdJwt_02": [
+        "TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_04"
+    ],
+    "TC_Mimoto_AuthenticateUser_GoogleLogin_MockSdJwt_02": [
+        "TC_Mimoto_OAuthDetailsRequest_GoogleLogin_MockSdJwt_02",
+        "TC_Mimoto_AddIdentity_MockSdJwt_01"
+    ],
+    "TC_Mimoto_AuthorizationCode_GoogleLogin_MockSdJwt_02": [
+        "TC_Mimoto_AuthenticateUser_GoogleLogin_MockSdJwt_02",
+        "TC_Mimoto_OAuthDetailsRequest_GoogleLogin_MockSdJwt_02"
+    ],
+    "TC_Mimoto_DownloadIssuerCredential_GoogleLogin_MockSdJwt_01": [
+        "TC_Mimoto_AuthorizationCode_GoogleLogin_MockSdJwt_01",
+        "TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_01",
+        "TC_Mimoto_GoogleLoginToken_01",
+        "TC_Mimoto_UnlockWallet_01",
+        "TC_Mimoto_CreateWallet_01"
+    ],
+    "TC_Mimoto_DownloadIssuerCredential_GoogleLogin_MockSdJwt_02": [
+        "TC_Mimoto_GoogleLoginToken_01",
+        "TC_Mimoto_UnlockWallet_01"
+    ],
+    "TC_Mimoto_DownloadIssuerCredential_GoogleLogin_MockSdJwt_03": [
+        "TC_Mimoto_GoogleLoginToken_01",
+        "TC_Mimoto_UnlockWallet_01",
+        "TC_Mimoto_CreateWallet_01"
+    ],
+    "TC_Mimoto_DownloadIssuerCredential_GoogleLogin_MockSdJwt_04": [
+        "TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_02",
+        "TC_Mimoto_GoogleLoginToken_01",
+        "TC_Mimoto_UnlockWallet_01",
+        "TC_Mimoto_CreateWallet_01"
+    ],
+    "TC_Mimoto_DownloadIssuerCredential_GoogleLogin_MockSdJwt_05": [
+        "TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_03",
+        "TC_Mimoto_GoogleLoginToken_01",
+        "TC_Mimoto_UnlockWallet_01",
+        "TC_Mimoto_CreateWallet_01"
+    ],
+    "TC_Mimoto_DownloadIssuerCredential_GoogleLogin_MockSdJwt_06": [
+        "TC_Mimoto_AuthorizationCode_GoogleLogin_MockSdJwt_02",
+        "TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_04",
+        "TC_Mimoto_GoogleLoginToken_01",
+        "TC_Mimoto_UnlockWallet_01",
+        "TC_Mimoto_CreateWallet_01"
+    ],
+    "TC_Mimoto_DownloadIssuerCredential_GoogleLogin_MockSdJwt_07": [
+        "TC_Mimoto_CreateWallet_01"
+    ],
+    "TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_02": [
+        "TC_Mimoto_GoogleLoginToken_01",
+        "TC_Mimoto_UnlockWallet_01"
+    ],
+    "TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_03": [
+        "TC_Mimoto_GoogleLoginToken_01",
+        "TC_Mimoto_UnlockWallet_01"
+    ],
+    "TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_04": [
+        "TC_Mimoto_GoogleLoginToken_01",
+        "TC_Mimoto_UnlockWallet_01"
     ]
 }

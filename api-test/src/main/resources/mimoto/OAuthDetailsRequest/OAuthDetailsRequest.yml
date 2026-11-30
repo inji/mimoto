@@ -187,3 +187,84 @@ OAuthDetailsRequest:
       output: '{
   "responseCode": "200"
 }'
+
+   Mimoto_ESignet_OAuthDetailsRequest_MockSdJwt_All_Valid_Smoke_sid:
+      endPoint: /v1/esignet/authorization/v2/oauth-details
+      description: Retrieve authentication details for the guest Mock dc+sd-jwt credential download flow
+      uniqueIdentifier: TC_Mimoto_OAuthDetailsRequest_MockSdJwt_01
+      role: resident
+      restMethod: post
+      additionalDependencies: TC_Mimoto_IssuersAuthorize_MockSdJwt_01
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/OAuthDetailsRequest/OAuthDetailsRequest
+      outputTemplate: mimoto/responseCode
+      input: '{
+  "requestTime": "$TIMESTAMP$",
+  "clientId": "$GETCLIENTIDFORMOCKFROMMIMOTOISSUERS$",
+  "scope": "mock_identity_vc_ldp",
+  "responseType": "code",
+  "redirectUri": "$INJIREDIRECTURI$",
+  "display": "popup",
+  "prompt": "login",
+  "acrValues": "mosip:idp:acr:generated-code mosip:idp:acr:linked-wallet mosip:idp:acr:biometrics",
+  "nonce": "$UNIQUENONCEVALUEFORESIGNET$",
+  "state": "$ID:IssuersAuthorize_MockSdJwt_All_Valid_Smoke_sid_state$",
+  "claimsLocales": "en"
+}'
+      output: '{
+  "responseCode": "200"
+}'
+
+   Mimoto_ESignet_OAuthDetailsRequest_MockSdJwt_ForNeg_Credential_sid:
+      endPoint: /v1/esignet/authorization/v2/oauth-details
+      description: Mint a fresh transaction for the Mock SD-JWT invalid credential configuration scenario
+      uniqueIdentifier: TC_Mimoto_OAuthDetailsRequest_MockSdJwt_02
+      role: resident
+      restMethod: post
+      additionalDependencies: TC_Mimoto_IssuersAuthorize_MockSdJwt_04
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/OAuthDetailsRequest/OAuthDetailsRequest
+      outputTemplate: mimoto/responseCode
+      input: '{
+  "requestTime": "$TIMESTAMP$",
+  "clientId": "$GETCLIENTIDFORMOCKFROMMIMOTOISSUERS$",
+  "scope": "mock_identity_vc_ldp",
+  "responseType": "code",
+  "redirectUri": "$INJIREDIRECTURI$",
+  "display": "popup",
+  "prompt": "login",
+  "acrValues": "mosip:idp:acr:generated-code mosip:idp:acr:linked-wallet mosip:idp:acr:biometrics",
+  "nonce": "$UNIQUENONCEVALUEFORESIGNET$",
+  "state": "$ID:IssuersAuthorize_MockSdJwt_ForNeg_Credential_sid_state$",
+  "claimsLocales": "en"
+}'
+      output: '{
+  "responseCode": "200"
+}'
+
+   Mimoto_ESignet_OAuthDetailsRequest_MockSdJwt_ForNeg_Issuer_sid:
+      endPoint: /v1/esignet/authorization/v2/oauth-details
+      description: Mint a fresh transaction for the Mock SD-JWT invalid issuer scenario
+      uniqueIdentifier: TC_Mimoto_OAuthDetailsRequest_MockSdJwt_03
+      role: resident
+      restMethod: post
+      additionalDependencies: TC_Mimoto_IssuersAuthorize_MockSdJwt_02
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/OAuthDetailsRequest/OAuthDetailsRequest
+      outputTemplate: mimoto/responseCode
+      input: '{
+  "requestTime": "$TIMESTAMP$",
+  "clientId": "$GETCLIENTIDFORMOCKFROMMIMOTOISSUERS$",
+  "scope": "mock_identity_vc_ldp",
+  "responseType": "code",
+  "redirectUri": "$INJIREDIRECTURI$",
+  "display": "popup",
+  "prompt": "login",
+  "acrValues": "mosip:idp:acr:generated-code mosip:idp:acr:linked-wallet mosip:idp:acr:biometrics",
+  "nonce": "$UNIQUENONCEVALUEFORESIGNET$",
+  "state": "$ID:IssuersAuthorize_MockSdJwt_ForNeg_Issuer_sid_state$",
+  "claimsLocales": "en"
+}'
+      output: '{
+  "responseCode": "200"
+}'

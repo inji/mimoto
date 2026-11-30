@@ -1,0 +1,88 @@
+IssuersAuthorize:
+   Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_01:
+      endPoint: /v1/mimoto/issuers/{issuerId}/authorize
+      description: Create a Google-login authorization session for the Mock dc+sd-jwt credential
+      uniqueIdentifier: TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_01
+      role: userDefinedCookie
+      restMethod: post
+      additionalDependencies: TC_Mimoto_GoogleLoginToken_01,TC_Mimoto_UnlockWallet_01
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorize
+      outputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorizeResult
+      input: '{
+  "issuerId": "Mock",
+  "redirectUri": "$INJIREDIRECTURI$",
+  "credentialConfigurationId": "MockVerifiableCredential_SD_JWT",
+  "uiLocales": "en",
+  "cookie": "$ID:GoogleLoginToken_all_Valid_Smoke_sessionCookie$",
+  "cookieName": "SESSION"
+}'
+      output: '{
+  "responseCode": "200"
+}'
+
+   Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_ForNeg_InvalidCode_sid:
+      endPoint: /v1/mimoto/issuers/{issuerId}/authorize
+      description: Create a fresh Google-login Mock SD-JWT session for the invalid authorization code scenario
+      uniqueIdentifier: TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_02
+      role: userDefinedCookie
+      restMethod: post
+      additionalDependencies: TC_Mimoto_GoogleLoginToken_01,TC_Mimoto_UnlockWallet_01
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorize
+      outputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorizeResult
+      input: '{
+  "issuerId": "Mock",
+  "redirectUri": "$INJIREDIRECTURI$",
+  "credentialConfigurationId": "MockVerifiableCredential_SD_JWT",
+  "uiLocales": "en",
+  "cookie": "$ID:GoogleLoginToken_all_Valid_Smoke_sessionCookie$",
+  "cookieName": "SESSION"
+}'
+      output: '{
+  "responseCode": "200"
+}'
+
+   Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_ForNeg_EmptyCode_sid:
+      endPoint: /v1/mimoto/issuers/{issuerId}/authorize
+      description: Create a fresh Google-login Mock SD-JWT session for the empty authorization code scenario
+      uniqueIdentifier: TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_03
+      role: userDefinedCookie
+      restMethod: post
+      additionalDependencies: TC_Mimoto_GoogleLoginToken_01,TC_Mimoto_UnlockWallet_01
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorize
+      outputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorizeResult
+      input: '{
+  "issuerId": "Mock",
+  "redirectUri": "$INJIREDIRECTURI$",
+  "credentialConfigurationId": "MockVerifiableCredential_SD_JWT",
+  "uiLocales": "en",
+  "cookie": "$ID:GoogleLoginToken_all_Valid_Smoke_sessionCookie$",
+  "cookieName": "SESSION"
+}'
+      output: '{
+  "responseCode": "200"
+}'
+
+   Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_ForNeg_InvalidIssuer_sid:
+      endPoint: /v1/mimoto/issuers/{issuerId}/authorize
+      description: Create a fresh Google-login Mock SD-JWT session for the invalid issuer scenario
+      uniqueIdentifier: TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_04
+      role: userDefinedCookie
+      restMethod: post
+      additionalDependencies: TC_Mimoto_GoogleLoginToken_01,TC_Mimoto_UnlockWallet_01
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorize
+      outputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorizeResult
+      input: '{
+  "issuerId": "Mock",
+  "redirectUri": "$INJIREDIRECTURI$",
+  "credentialConfigurationId": "MockVerifiableCredential_SD_JWT",
+  "uiLocales": "en",
+  "cookie": "$ID:GoogleLoginToken_all_Valid_Smoke_sessionCookie$",
+  "cookieName": "SESSION"
+}'
+      output: '{
+  "responseCode": "200"
+}'
