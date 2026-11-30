@@ -226,7 +226,7 @@ public class WalletCredentialsController {
     @ApiResponse(responseCode = "200", description = "Status checked and stored", content = @Content(mediaType = "application/json", schema = @Schema(implementation = CredentialStatusResponseDTO.class)))
     @ApiResponse(responseCode = "400", description = "The credential could not be verified", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorDTO.class)))
     @ApiResponse(responseCode = "404", description = "Credential not found", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorDTO.class)))
-    @ApiResponse(responseCode = "424", description = "Failed Dependency: the issuer status list could not be fetched or parsed. Stored status is left unchanged so the client can retry.", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorDTO.class)))
+    @ApiResponse(responseCode = "502", description = "Bad Gateway: the issuer status list could not be fetched or parsed. Stored status is left unchanged so the client can retry.", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorDTO.class)))
     @GetMapping("/{credentialId}/status")
     public ResponseEntity<CredentialStatusResponseDTO> checkCredentialStatus(
             @PathVariable("walletId") @NotBlank(message = "Wallet ID cannot be blank") String walletId,
@@ -238,7 +238,7 @@ public class WalletCredentialsController {
             return ResponseEntity.ok(walletCredentialService.checkCredentialStatus(walletId, credentialId, base64EncodedWalletKey));
         } catch (CredentialStatusException ex) {
             HttpStatus status = ErrorConstants.CREDENTIAL_STATUS_UNAVAILABLE.getErrorCode().equals(ex.getErrorCode())
-                    ? HttpStatus.FAILED_DEPENDENCY
+                    ? HttpStatus.BAD_GATEWAY
                     : HttpStatus.BAD_REQUEST;
             return Utilities.getErrorResponseEntityWithoutWrapper(ex, ex.getErrorCode(), status, MediaType.APPLICATION_JSON);
         } catch (VCVerificationException ex) {

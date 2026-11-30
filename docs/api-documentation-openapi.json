@@ -3474,8 +3474,8 @@
                             }
                         }
                     },
-                    "424": {
-                        "description": "Failed Dependency: the issuer status list could not be fetched or parsed. Stored status is left unchanged so the client can retry.",
+                    "502": {
+                        "description": "Bad Gateway: the issuer status list could not be fetched or parsed. Stored status is left unchanged so the client can retry.",
                         "content": {
                             "application/json": {
                                 "schema": {

@@ -175,7 +175,7 @@ For **any format**:
 |---|---|---|---|---|
 | `storeDownloadedCredential` | throw; do not store | throw `credential_status_unavailable`; do not store | store `valid=false` | store `isExpired=true` |
 | `generateCredentialPdf` | `signature_verification_failed` | ignore; still PDF | ignore; still PDF | ignore; still PDF |
-| `checkCredentialStatus` | 400; leave stored status unchanged | 424; leave stored status unchanged | save `valid=false` | save `isExpired=true` |
+| `checkCredentialStatus` | 400; leave stored status unchanged | 502; leave stored status unchanged | save `valid=false` | save `isExpired=true` |
 
 Guest PDF uses the same configured purposes. It does not persist status.
 
@@ -205,7 +205,7 @@ OpenAPI: `docs/api-documentation-openapi.json`. Postman: Check Credential Status
 
 | Code | When | HTTP |
 |---|---|---|
-| `credential_status_unavailable` | GET / CWT / malformed / idx / unsupported `bits` on a returned purpose | download **400**; refresh **424** |
+| `credential_status_unavailable` | GET / CWT / malformed / idx / unsupported `bits` on a returned purpose | download **400**; refresh **502** |
 | library crypto code (e.g. `err_signature_verification_failed`, `err_vc_expired`) | `verificationStatus == false` | **400** |
 | `signature_verification_failed` | guest PDF, crypto fail that is not expiry | existing PDF error |
 
@@ -213,7 +213,7 @@ No `credential_revoked` / `credential_suspended` / `credential_expired` download
 
 `CredentialStatusException` extends `VCVerificationException`.
 
-`WalletCredentialsController`: `@ExceptionHandler(CredentialStatusException)` → 400 on download. The status method catches it itself and uses 424 when the code is `credential_status_unavailable`.
+`WalletCredentialsController`: `@ExceptionHandler(CredentialStatusException)` → 400 on download. The status method catches it itself and uses 502 when the code is `credential_status_unavailable`.
 
 Guest PDF has no dedicated status handler; status exceptions are swallowed in `generateCredentialPdf`.
 
@@ -237,7 +237,7 @@ Inji Web does not fetch the list. It consumes the wallet APIs.
 |---|---|
 | 200 download / status + `statusChecks` | show per-purpose `valid`; revoked/suspended still on the card |
 | 200 + `isExpired=true` | expired copy; credential is stored |
-| `credential_status_unavailable` | retryable; distinct from signature failure (400 on download, 424 on refresh) |
+| `credential_status_unavailable` | retryable; distinct from signature failure (400 on download, 502 on refresh) |
 | crypto `VCVerificationException` | existing signature / verifier copy; not stored |
 
 ## 8. Out of scope

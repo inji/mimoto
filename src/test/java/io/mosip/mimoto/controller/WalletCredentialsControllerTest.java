@@ -647,7 +647,7 @@ public class WalletCredentialsControllerTest {
     }
 
     @Test
-    public void should_returnFailedDependency_when_statusListCannotBeReached() throws Exception {
+    public void should_returnBadGateway_when_statusListCannotBeReached() throws Exception {
         when(walletCredentialService.checkCredentialStatus(eq(walletId), eq(credentialId), eq(walletKey)))
                 .thenThrow(new CredentialStatusException(CREDENTIAL_STATUS_UNAVAILABLE));
 
@@ -655,7 +655,7 @@ public class WalletCredentialsControllerTest {
                         .accept(MediaType.APPLICATION_JSON)
                         .sessionAttr("wallet_id", walletId)
                         .sessionAttr("wallet_key", walletKey))
-                .andExpect(status().isFailedDependency())
+                .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.errorCode").value("credential_status_unavailable"));
     }
 
