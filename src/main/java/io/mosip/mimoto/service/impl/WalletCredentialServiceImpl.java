@@ -122,9 +122,12 @@ public class WalletCredentialServiceImpl implements WalletCredentialService {
             } catch (InvalidIssuerIdException | ApiNotAccessibleException  e) {
                 log.error("Failed to fetch issuer details for issuerId: {}", issuerId, e);
             }
-            return VerifiableCredentialResponseDTO.fromIssuerConfig(
-                    issuerConfig, locale, credential.getId(),
-                    credential.getStatusChecks(), credential.getStatusLastCheckedAt(), credential.getExpired());
+            return VerifiableCredentialResponseDTO.fromIssuerConfig(issuerConfig, locale, credential.getId())
+                    .toBuilder()
+                    .statusChecks(credential.getStatusChecks())
+                    .lastCheckedAt(credential.getStatusLastCheckedAt())
+                    .expired(credential.getExpired())
+                    .build();
         }).toList();
 
     }

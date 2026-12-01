@@ -6,6 +6,7 @@ import io.mosip.mimoto.dto.IssuerDTO;
 import io.mosip.mimoto.dto.dpop.DPoPSession;
 import io.mosip.mimoto.dto.idp.TokenResponseDTO;
 import io.mosip.mimoto.dto.mimoto.*;
+import io.mosip.mimoto.exception.CredentialStatusException;
 import io.mosip.mimoto.exception.DPoPChallengeException;
 import io.mosip.mimoto.exception.InvalidRequestException;
 import io.mosip.mimoto.exception.VCVerificationException;
@@ -50,6 +51,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static io.mosip.mimoto.exception.ErrorConstants.CREDENTIAL_STATUS_UNAVAILABLE;
 import static io.mosip.mimoto.exception.ErrorConstants.SIGNATURE_VERIFICATION_EXCEPTION;
 import org.mockito.ArgumentCaptor;
 import static io.mosip.mimoto.util.TestUtilities.*;
@@ -153,6 +155,59 @@ public class CredentialServiceTest {
         VCVerificationException actualException = assertThrows(VCVerificationException.class, this::downloadPdf);
 
         assertEquals("signature_verification_failed --> Error while doing signature verification", actualException.getMessage());
+    }
+
+    @Test
+    public void should_generateGuestPdf_when_statusListUnavailableAndCredentialExpired() throws Exception {
+        when(vcDownloadHandlerFactory.getHandler(VCSpecificationVersion.DRAFT_13)).thenReturn(vcDownloadHandler);
+        when(vcDownloadHandler.downloadCredential(any(IssuerDTO.class), any(String.class),
+                any(CredentialIssuerWellKnownResponse.class), any(TokenResponseDTO.class),
+                any(), any(), eq(false), any())).thenReturn(getVCCredentialResponseDTO("CredentialType1"));
+        when(credentialVerifierService.verify(any(VCCredentialResponse.class)))
+                .thenThrow(new CredentialStatusException(CREDENTIAL_STATUS_UNAVAILABLE, true));
+        issuerDTO.setQr_code_type(QRCodeType.None);
+        ByteArrayInputStream expectedPDFByteArray = generatePdfFromHTML();
+        when(credentialUtilService.generatePdfForVerifiableCredential(
+                eq("CredentialType1"),
+                any(VCCredentialResponse.class),
+                eq(issuerDTO),
+                eq(wellKnownResponse.getCredentialConfigurationsSupported().get("CredentialType1")),
+                eq(""),
+                eq("once"),
+                eq("en"),
+                any(PdfCredentialStatus.class)
+        )).thenReturn(expectedPDFByteArray);
+
+        ByteArrayInputStream actualPDFByteArray = downloadPdf();
+
+        assertEquals(expectedPDFByteArray, actualPDFByteArray);
+        ArgumentCaptor<PdfCredentialStatus> pdfStatus = ArgumentCaptor.forClass(PdfCredentialStatus.class);
+        verify(credentialUtilService).generatePdfForVerifiableCredential(
+                eq("CredentialType1"),
+                any(VCCredentialResponse.class),
+                eq(issuerDTO),
+                eq(wellKnownResponse.getCredentialConfigurationsSupported().get("CredentialType1")),
+                eq(""),
+                eq("once"),
+                eq("en"),
+                pdfStatus.capture());
+        assertTrue(pdfStatus.getValue().getStatusChecks().isEmpty());
+        assertEquals(Boolean.TRUE, pdfStatus.getValue().getExpired());
+    }
+
+    @Test
+    public void should_failGuestPdf_when_verificationFailsWithExpiredErrorCode() throws Exception {
+        when(vcDownloadHandlerFactory.getHandler(VCSpecificationVersion.DRAFT_13)).thenReturn(vcDownloadHandler);
+        when(vcDownloadHandler.downloadCredential(any(IssuerDTO.class), any(String.class),
+                any(CredentialIssuerWellKnownResponse.class), any(TokenResponseDTO.class),
+                any(), any(), eq(false), any())).thenReturn(getVCCredentialResponseDTO("CredentialType1"));
+        when(credentialVerifierService.verify(any(VCCredentialResponse.class)))
+                .thenThrow(new VCVerificationException("err_vc_expired", "Credential has expired"));
+
+        VCVerificationException actualException = assertThrows(VCVerificationException.class, this::downloadPdf);
+
+        assertEquals("err_vc_expired", actualException.getErrorCode());
+        assertFalse(actualException instanceof CredentialStatusException);
     }
 
     @Test

@@ -18,7 +18,7 @@ import static io.mosip.mimoto.util.LocaleUtils.getCredentialDisplayDTOBasedOnLoc
 import static io.mosip.mimoto.util.LocaleUtils.getIssuerDisplayDTOBasedOnLocale;
 
 @Data
-@Builder
+@Builder(toBuilder = true)
 @NoArgsConstructor
 @AllArgsConstructor
 
@@ -55,8 +55,7 @@ public class VerifiableCredentialResponseDTO {
     private Boolean expired;
 
     public static VerifiableCredentialResponseDTO fromIssuerConfig(
-            IssuerConfig issuerConfig, String locale, String credentialId,
-            List<CredentialStatusCheck> statusChecks, Instant lastCheckedAt, Boolean expired) {
+            IssuerConfig issuerConfig, String locale, String credentialId) {
         String issuerName = "";
         String issuerLogo = "";
         String credentialType = "";
@@ -85,9 +84,6 @@ public class VerifiableCredentialResponseDTO {
                 .credentialTypeDisplayName(credentialType)
                 .credentialTypeLogo(credentialTypeLogo)
                 .credentialId(credentialId)
-                .statusChecks(statusChecks)
-                .lastCheckedAt(lastCheckedAt)
-                .expired(expired)
                 .build();
     }
 }

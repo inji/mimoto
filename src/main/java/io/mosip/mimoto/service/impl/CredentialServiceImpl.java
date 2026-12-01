@@ -142,14 +142,9 @@ public class CredentialServiceImpl implements CredentialService {
                     issuerDTO.getIssuer_id(), credentialConfigurationId, e.getErrorCode());
             pdfStatus = PdfCredentialStatus.of(List.of(), e.isExpired());
         } catch (VCVerificationException e) {
-            if (e.getErrorCode() != null && e.getErrorCode().toUpperCase().contains("EXPIRED")) {
-                log.info("Guest PDF ignoring expiry for issuerId: {}, credentialConfigurationId: {}",
-                        issuerDTO.getIssuer_id(), credentialConfigurationId);
-                pdfStatus = PdfCredentialStatus.of(List.of(), true);
-            } else {
-                throw new VCVerificationException(SIGNATURE_VERIFICATION_EXCEPTION.getErrorCode(),
-                        SIGNATURE_VERIFICATION_EXCEPTION.getErrorMessage());
-            }
+            log.error("Guest PDF verification failed for issuerId: {}, credentialConfigurationId: {}, errorCode: {}, errorMessage: {}",
+                    issuerDTO.getIssuer_id(), credentialConfigurationId, e.getErrorCode(), e.getErrorText(), e);
+            throw e;
         }
         String dataShareUrl = QRCodeType.OnlineSharing.equals(issuerDTO.getQr_code_type()) ? dataShareService.storeDataInDataShare(objectMapper.writeValueAsString(vcCredentialResponse), credentialValidity) : "";
         return credentialPDFGeneratorService.generatePdfForVerifiableCredential(credentialConfigurationId, vcCredentialResponse, issuerDTO, credentialsSupportedResponse, dataShareUrl, credentialValidity, locale, pdfStatus);
@@ -200,9 +195,12 @@ public class CredentialServiceImpl implements CredentialService {
         String encryptedCredentialData = processAndEncryptCredential(vcCredentialResponse, base64Key, issuerId, credentialConfigurationId);
         VerifiableCredential savedCredential = saveCredential(walletId, encryptedCredentialData, issuerId, credentialConfigurationId, verificationResult);
 
-        return VerifiableCredentialResponseDTO.fromIssuerConfig(
-                issuerConfig, locale, savedCredential.getId(),
-                savedCredential.getStatusChecks(), savedCredential.getStatusLastCheckedAt(), savedCredential.getExpired());
+        return VerifiableCredentialResponseDTO.fromIssuerConfig(issuerConfig, locale, savedCredential.getId())
+                .toBuilder()
+                .statusChecks(savedCredential.getStatusChecks())
+                .lastCheckedAt(savedCredential.getStatusLastCheckedAt())
+                .expired(savedCredential.getExpired())
+                .build();
     }
 
     /**

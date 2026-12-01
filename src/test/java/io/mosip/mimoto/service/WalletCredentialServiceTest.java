@@ -186,18 +186,20 @@ public class WalletCredentialServiceTest {
         when(walletCredentialsRepository.findByWalletIdOrderByCreatedAtDesc(walletId)).thenReturn(List.of(verifiableCredential));
         when(issuersService.getIssuerConfig(issuerId, credentialType)).thenReturn(issuerConfig);
         try (MockedStatic<VerifiableCredentialResponseDTO> factoryMock = mockStatic(VerifiableCredentialResponseDTO.class)) {
-            factoryMock.when(() -> VerifiableCredentialResponseDTO.fromIssuerConfig(
-                            issuerConfig, locale, credentialId, statusChecks, checkedAt, false))
+            factoryMock.when(() -> VerifiableCredentialResponseDTO.fromIssuerConfig(issuerConfig, locale, credentialId))
                     .thenReturn(responseDTO);
 
             List<VerifiableCredentialResponseDTO> actualCredentials = walletCredentialService.fetchAllCredentialsForWallet(walletId, base64Key, locale);
 
             assertEquals(1, actualCredentials.size());
-            assertEquals(responseDTO, actualCredentials.getFirst());
+            VerifiableCredentialResponseDTO actual = actualCredentials.getFirst();
+            assertEquals(credentialId, actual.getCredentialId());
+            assertEquals(statusChecks, actual.getStatusChecks());
+            assertEquals(checkedAt, actual.getLastCheckedAt());
+            assertEquals(false, actual.getExpired());
             verify(walletCredentialsRepository).findByWalletIdOrderByCreatedAtDesc(walletId);
             verify(issuersService).getIssuerConfig(issuerId, credentialType);
-            factoryMock.verify(() -> VerifiableCredentialResponseDTO.fromIssuerConfig(
-                    issuerConfig, locale, credentialId, statusChecks, checkedAt, false));
+            factoryMock.verify(() -> VerifiableCredentialResponseDTO.fromIssuerConfig(issuerConfig, locale, credentialId));
         }
     }
 
@@ -210,20 +212,20 @@ public class WalletCredentialServiceTest {
         when(issuersService.getIssuerConfig(issuerId, credentialType)).thenThrow(new ApiNotAccessibleException("API error"));
 
         try (MockedStatic<VerifiableCredentialResponseDTO> factoryMock = mockStatic(VerifiableCredentialResponseDTO.class)) {
-            factoryMock.when(() -> VerifiableCredentialResponseDTO.fromIssuerConfig(
-                            null, locale, credentialId, verifiableCredential.getStatusChecks(),
-                            verifiableCredential.getStatusLastCheckedAt(), verifiableCredential.getExpired()))
+            factoryMock.when(() -> VerifiableCredentialResponseDTO.fromIssuerConfig(null, locale, credentialId))
                     .thenReturn(responseDTO);
 
             List<VerifiableCredentialResponseDTO> actualCredentials = walletCredentialService.fetchAllCredentialsForWallet(walletId, base64Key, locale);
 
             assertEquals(1, actualCredentials.size());
-            assertEquals(responseDTO, actualCredentials.getFirst());
+            VerifiableCredentialResponseDTO actual = actualCredentials.getFirst();
+            assertEquals(credentialId, actual.getCredentialId());
+            assertEquals(verifiableCredential.getStatusChecks(), actual.getStatusChecks());
+            assertEquals(verifiableCredential.getStatusLastCheckedAt(), actual.getLastCheckedAt());
+            assertEquals(verifiableCredential.getExpired(), actual.getExpired());
             verify(walletCredentialsRepository).findByWalletIdOrderByCreatedAtDesc(walletId);
             verify(issuersService).getIssuerConfig(issuerId, credentialType);
-            factoryMock.verify(() -> VerifiableCredentialResponseDTO.fromIssuerConfig(
-                    null, locale, credentialId, verifiableCredential.getStatusChecks(),
-                    verifiableCredential.getStatusLastCheckedAt(), verifiableCredential.getExpired()));
+            factoryMock.verify(() -> VerifiableCredentialResponseDTO.fromIssuerConfig(null, locale, credentialId));
         }
     }
 
