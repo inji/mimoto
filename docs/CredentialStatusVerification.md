@@ -14,13 +14,6 @@ For **LDP VC** revocation / status-list behaviour (Status List 2021, `credential
 - API to check status manually for a stored credential (`GET .../credentials/{id}/status`)
 - Status purposes from `mosip.inji.credential.status.purpose-list`
 
-## Out of scope
-
-- Caching the status list CWT based on ttl
-- ARL
-- Issuer publishing of status lists
-- OpenID4VP / Share
-
 ## 1. Who does what
 
 | Component | Owns |
@@ -242,10 +235,8 @@ Inji Web does not fetch the list. It consumes the wallet APIs.
 
 ## 8. Out of scope
 
-- **Offline verification with cache.** Every check GETs a live CWT. Do not persist the list, reuse it by `ttl`, or check status when the wallet is offline.
-- **OVP verification.** Presentation-time status is not wired here. When that work starts, reuse `verifyAndGetCredentialStatus`.
-
-## 9. References
+- Caching the status list CWT based on ttl (every check GETs a live list; no offline reuse)
+- Attestation Revocation List (ARL)
 
 - [inji-wallet#2606](https://github.com/inji/inji-wallet/issues/2606)
 - [inji-wallet revocation-support.md](https://github.com/inji/inji-wallet/blob/master/docs/revocation-support.md) — LDP VC revocation details
