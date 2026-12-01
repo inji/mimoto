@@ -31,11 +31,13 @@ import io.mosip.openID4VP.OpenID4VP;
 import io.mosip.openID4VP.authorizationRequest.AuthorizationDcqlRequest;
 import io.mosip.openID4VP.authorizationRequest.AuthorizationPresentationExchangeRequest;
 import io.mosip.openID4VP.authorizationRequest.AuthorizationRequest;
+import io.mosip.openID4VP.authorizationRequest.CertIdentity;
 import io.mosip.openID4VP.authorizationRequest.Verifier;
 import io.mosip.openID4VP.authorizationRequest.clientMetadata.ClientMetadata;
 import io.mosip.openID4VP.authorizationRequest.clientMetadata.ClientMetadataDraft23;
 import io.mosip.openID4VP.authorizationResponse.unsignedVPToken.UnsignedVPToken;
 import io.mosip.openID4VP.authorizationResponse.vpTokenSigningResult.VPTokenSigningResult;
+import io.mosip.openID4VP.constants.ClientIdPrefix;
 import io.mosip.openID4VP.constants.FormatType;
 import io.mosip.openID4VP.dcql.query.ClaimsQuery;
 import io.mosip.openID4VP.dcql.query.CredentialQuery;
@@ -837,9 +839,22 @@ public class WalletPresentationServiceImpl implements WalletPresentationService 
         boolean trusted = verifierService.isVerifierTrustedByWallet(authorizationRequest.getClientId(), walletId);
         String clientName = resolveClientName(authorizationRequest);
         String logo = resolveLogoUri(authorizationRequest);
+        CertIdentity certIdentity = authorizationRequest.getCertIdentity();
         return new VerifiablePresentationVerifierDTO(
                 authorizationRequest.getClientId(), clientName, logo, trusted, preRegistered,
-                authorizationRequest.getRedirectUri(), null, null, null, null);
+                authorizationRequest.getRedirectUri(),
+                resolveClientIdScheme(authorizationRequest.getClientId(), preRegistered),
+                certIdentity != null ? certIdentity.getVerifiedDnsName() : null,
+                certIdentity != null ? certIdentity.getOrganization() : null,
+                certIdentity != null ? certIdentity.getValidUntil() : null);
+    }
+
+    private String resolveClientIdScheme(String clientId, boolean preRegistered) {
+        String x509SanDns = ClientIdPrefix.X509_SAN_DNS.getValue();
+        if (clientId != null && clientId.startsWith(x509SanDns + ":")) {
+            return x509SanDns;
+        }
+        return preRegistered ? "pre-registered" : null;
     }
 
     private String resolveClientName(AuthorizationRequest authorizationRequest) {
