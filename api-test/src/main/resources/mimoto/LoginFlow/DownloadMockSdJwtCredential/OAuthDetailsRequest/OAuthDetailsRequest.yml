@@ -8,7 +8,7 @@ OAuthDetailsRequest:
       additionalDependencies: TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_01
       checkOnlyStatusCodeInResponse: true
       inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/OAuthDetailsRequest/OAuthDetailsRequest
-      outputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/OAuthDetailsRequest/OAuthDetailsRequestResult
+      outputTemplate: mimoto/responseCode
       input: '{
   "requestTime": "$TIMESTAMP$",
   "clientId": "$GETCLIENTIDFORMOCKFROMMIMOTOISSUERS$",
@@ -35,7 +35,7 @@ OAuthDetailsRequest:
       additionalDependencies: TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_04
       checkOnlyStatusCodeInResponse: true
       inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/OAuthDetailsRequest/OAuthDetailsRequest
-      outputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/OAuthDetailsRequest/OAuthDetailsRequestResult
+      outputTemplate: mimoto/responseCode
       input: '{
   "requestTime": "$TIMESTAMP$",
   "clientId": "$GETCLIENTIDFORMOCKFROMMIMOTOISSUERS$",
@@ -62,7 +62,7 @@ OAuthDetailsRequest:
       additionalDependencies: TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_05
       checkOnlyStatusCodeInResponse: true
       inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/OAuthDetailsRequest/OAuthDetailsRequest
-      outputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/OAuthDetailsRequest/OAuthDetailsRequestResult
+      outputTemplate: mimoto/responseCode
       input: '{
   "requestTime": "$TIMESTAMP$",
   "clientId": "$GETCLIENTIDFORMOCKFROMMIMOTOISSUERS$",
@@ -89,7 +89,7 @@ OAuthDetailsRequest:
       additionalDependencies: TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_06
       checkOnlyStatusCodeInResponse: true
       inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/OAuthDetailsRequest/OAuthDetailsRequest
-      outputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/OAuthDetailsRequest/OAuthDetailsRequestResult
+      outputTemplate: mimoto/responseCode
       input: '{
   "requestTime": "$TIMESTAMP$",
   "clientId": "$GETCLIENTIDFORMOCKFROMMIMOTOISSUERS$",

@@ -8,7 +8,7 @@ IssuersAuthorize:
       additionalDependencies: TC_Mimoto_GoogleLoginToken_01,TC_Mimoto_UnlockWallet_01
       checkOnlyStatusCodeInResponse: true
       inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorize
-      outputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorizeResult
+      outputTemplate: mimoto/responseCode
       input: '{
   "issuerId": "Mock",
   "redirectUri": "$INJIREDIRECTURI$",
@@ -30,7 +30,7 @@ IssuersAuthorize:
       additionalDependencies: TC_Mimoto_GoogleLoginToken_01,TC_Mimoto_UnlockWallet_01
       checkOnlyStatusCodeInResponse: true
       inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorize
-      outputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorizeResult
+      outputTemplate: mimoto/responseCode
       input: '{
   "issuerId": "Mock",
   "redirectUri": "$INJIREDIRECTURI$",
@@ -52,7 +52,7 @@ IssuersAuthorize:
       additionalDependencies: TC_Mimoto_GoogleLoginToken_01,TC_Mimoto_UnlockWallet_01
       checkOnlyStatusCodeInResponse: true
       inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorize
-      outputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorizeResult
+      outputTemplate: mimoto/responseCode
       input: '{
   "issuerId": "Mock",
   "redirectUri": "$INJIREDIRECTURI$",
@@ -74,7 +74,7 @@ IssuersAuthorize:
       additionalDependencies: TC_Mimoto_GoogleLoginToken_01,TC_Mimoto_UnlockWallet_01
       checkOnlyStatusCodeInResponse: true
       inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorize
-      outputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorizeResult
+      outputTemplate: mimoto/responseCode
       input: '{
   "issuerId": "Mock",
   "redirectUri": "$INJIREDIRECTURI$",
@@ -96,7 +96,7 @@ IssuersAuthorize:
       additionalDependencies: TC_Mimoto_GoogleLoginToken_01,TC_Mimoto_UnlockWallet_01
       checkOnlyStatusCodeInResponse: true
       inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorize
-      outputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorizeResult
+      outputTemplate: mimoto/responseCode
       input: '{
   "issuerId": "Mock",
   "redirectUri": "$INJIREDIRECTURI$",
@@ -118,7 +118,7 @@ IssuersAuthorize:
       additionalDependencies: TC_Mimoto_GoogleLoginToken_01,TC_Mimoto_UnlockWallet_01
       checkOnlyStatusCodeInResponse: true
       inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorize
-      outputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorizeResult
+      outputTemplate: mimoto/responseCode
       input: '{
   "issuerId": "Mock",
   "redirectUri": "$INJIREDIRECTURI$",
