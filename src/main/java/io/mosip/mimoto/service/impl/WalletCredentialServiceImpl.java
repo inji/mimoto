@@ -124,7 +124,7 @@ public class WalletCredentialServiceImpl implements WalletCredentialService {
             }
             return VerifiableCredentialResponseDTO.fromIssuerConfig(issuerConfig, locale, credential.getId())
                     .toBuilder()
-                    .statusChecks(credential.getStatusChecks())
+                    .statusChecks(credential.getStatusChecks() == null ? List.of() : credential.getStatusChecks())
                     .lastCheckedAt(credential.getStatusLastCheckedAt())
                     .expired(credential.getExpired())
                     .build();

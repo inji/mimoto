@@ -220,7 +220,7 @@ public class WalletCredentialServiceTest {
             assertEquals(1, actualCredentials.size());
             VerifiableCredentialResponseDTO actual = actualCredentials.getFirst();
             assertEquals(credentialId, actual.getCredentialId());
-            assertEquals(verifiableCredential.getStatusChecks(), actual.getStatusChecks());
+            assertEquals(List.of(), actual.getStatusChecks());
             assertEquals(verifiableCredential.getStatusLastCheckedAt(), actual.getLastCheckedAt());
             assertEquals(verifiableCredential.getExpired(), actual.getExpired());
             verify(walletCredentialsRepository).findByWalletIdOrderByCreatedAtDesc(walletId);

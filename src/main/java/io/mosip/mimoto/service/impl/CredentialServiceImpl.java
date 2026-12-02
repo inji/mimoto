@@ -197,7 +197,7 @@ public class CredentialServiceImpl implements CredentialService {
 
         return VerifiableCredentialResponseDTO.fromIssuerConfig(issuerConfig, locale, savedCredential.getId())
                 .toBuilder()
-                .statusChecks(savedCredential.getStatusChecks())
+                .statusChecks(savedCredential.getStatusChecks() == null ? List.of() : savedCredential.getStatusChecks())
                 .lastCheckedAt(savedCredential.getStatusLastCheckedAt())
                 .expired(savedCredential.getExpired())
                 .build();
