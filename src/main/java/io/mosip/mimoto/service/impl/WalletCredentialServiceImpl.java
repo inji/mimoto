@@ -126,7 +126,7 @@ public class WalletCredentialServiceImpl implements WalletCredentialService {
                     .toBuilder()
                     .statusChecks(credential.getStatusChecks() == null ? List.of() : credential.getStatusChecks())
                     .lastCheckedAt(credential.getStatusLastCheckedAt())
-                    .expired(credential.getExpired())
+                    .isExpired(credential.getExpired())
                     .build();
         }).toList();
 
@@ -170,7 +170,7 @@ public class WalletCredentialServiceImpl implements WalletCredentialService {
                     .credentialId(credential.getId())
                     .statusChecks(credential.getStatusChecks() == null ? List.of() : credential.getStatusChecks())
                     .lastCheckedAt(credential.getStatusLastCheckedAt())
-                    .expired(credential.getExpired())
+                    .isExpired(credential.getExpired())
                     .build();
         } catch (VCVerificationException exception) {
             throw exception;

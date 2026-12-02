@@ -2,7 +2,6 @@ package io.mosip.mimoto.dto.mimoto;
 
 import io.mosip.mimoto.dto.DisplayDTO;
 import io.mosip.mimoto.dto.IssuerDTO;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import io.mosip.mimoto.model.CredentialStatusCheck;
@@ -50,9 +49,8 @@ public class VerifiableCredentialResponseDTO {
     @Schema(description = "Time at which the credential status was last checked")
     private Instant lastCheckedAt;
 
-    @JsonProperty("isExpired")
     @Schema(description = "Whether the credential was expired at the last check. Null when expiry has not been checked.")
-    private Boolean expired;
+    private Boolean isExpired;
 
     public static VerifiableCredentialResponseDTO fromIssuerConfig(
             IssuerConfig issuerConfig, String locale, String credentialId) {

@@ -196,7 +196,7 @@ public class WalletCredentialServiceTest {
             assertEquals(credentialId, actual.getCredentialId());
             assertEquals(statusChecks, actual.getStatusChecks());
             assertEquals(checkedAt, actual.getLastCheckedAt());
-            assertEquals(false, actual.getExpired());
+            assertEquals(false, actual.getIsExpired());
             verify(walletCredentialsRepository).findByWalletIdOrderByCreatedAtDesc(walletId);
             verify(issuersService).getIssuerConfig(issuerId, credentialType);
             factoryMock.verify(() -> VerifiableCredentialResponseDTO.fromIssuerConfig(issuerConfig, locale, credentialId));
@@ -222,7 +222,7 @@ public class WalletCredentialServiceTest {
             assertEquals(credentialId, actual.getCredentialId());
             assertEquals(List.of(), actual.getStatusChecks());
             assertEquals(verifiableCredential.getStatusLastCheckedAt(), actual.getLastCheckedAt());
-            assertEquals(verifiableCredential.getExpired(), actual.getExpired());
+            assertEquals(verifiableCredential.getExpired(), actual.getIsExpired());
             verify(walletCredentialsRepository).findByWalletIdOrderByCreatedAtDesc(walletId);
             verify(issuersService).getIssuerConfig(issuerId, credentialType);
             factoryMock.verify(() -> VerifiableCredentialResponseDTO.fromIssuerConfig(null, locale, credentialId));
@@ -244,7 +244,7 @@ public class WalletCredentialServiceTest {
         assertEquals(statusChecks, response.getStatusChecks());
         assertEquals(statusChecks, verifiableCredential.getStatusChecks());
         assertEquals(response.getLastCheckedAt(), verifiableCredential.getStatusLastCheckedAt());
-        assertEquals(Boolean.FALSE, response.getExpired());
+        assertEquals(Boolean.FALSE, response.getIsExpired());
         assertEquals(Boolean.FALSE, verifiableCredential.getExpired());
         verify(walletCredentialsRepository).save(verifiableCredential);
     }
@@ -275,7 +275,7 @@ public class WalletCredentialServiceTest {
 
         CredentialStatusResponseDTO response = walletCredentialService.checkCredentialStatus(walletId, credentialId, base64Key);
 
-        assertEquals(Boolean.TRUE, response.getExpired());
+        assertEquals(Boolean.TRUE, response.getIsExpired());
         assertEquals(Boolean.TRUE, verifiableCredential.getExpired());
         verify(walletCredentialsRepository).save(verifiableCredential);
     }

@@ -659,7 +659,7 @@ public class CredentialServiceTest {
         assertEquals(Boolean.TRUE, saved.getValue().getExpired());
         assertEquals(List.of(), result.getStatusChecks());
         assertNull(result.getLastCheckedAt());
-        assertEquals(Boolean.TRUE, result.getExpired());
+        assertEquals(Boolean.TRUE, result.getIsExpired());
     }
 
     @Test
@@ -696,7 +696,7 @@ public class CredentialServiceTest {
         assertNotNull(saved.getValue().getStatusLastCheckedAt());
         assertEquals(Boolean.FALSE, saved.getValue().getExpired());
         assertFalse(result.getStatusChecks().get(0).isValid());
-        assertEquals(Boolean.FALSE, result.getExpired());
+        assertEquals(Boolean.FALSE, result.getIsExpired());
         assertNotNull(result.getLastCheckedAt());
     }
 

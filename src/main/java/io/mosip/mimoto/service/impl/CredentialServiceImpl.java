@@ -134,9 +134,9 @@ public class CredentialServiceImpl implements CredentialService {
 
         PdfCredentialStatus pdfStatus;
         try {
-            CredentialVerificationResult verification = verifyCredential(
+            CredentialVerificationResult verificationResult = verifyCredential(
                     vcCredentialResponse, issuerDTO.getIssuer_id(), credentialConfigurationId);
-            pdfStatus = PdfCredentialStatus.of(verification.getStatusChecks(), verification.isExpired());
+            pdfStatus = PdfCredentialStatus.of(verificationResult.getStatusChecks(), verificationResult.isExpired());
         } catch (CredentialStatusException e) {
             log.info("Guest PDF still generated when status list is unavailable for issuerId: {}, credentialConfigurationId: {}, errorCode: {}",
                     issuerDTO.getIssuer_id(), credentialConfigurationId, e.getErrorCode());
@@ -199,7 +199,7 @@ public class CredentialServiceImpl implements CredentialService {
                 .toBuilder()
                 .statusChecks(savedCredential.getStatusChecks() == null ? List.of() : savedCredential.getStatusChecks())
                 .lastCheckedAt(savedCredential.getStatusLastCheckedAt())
-                .expired(savedCredential.getExpired())
+                .isExpired(savedCredential.getExpired())
                 .build();
     }
 
