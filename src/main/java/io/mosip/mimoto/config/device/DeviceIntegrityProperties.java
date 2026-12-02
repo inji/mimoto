@@ -12,8 +12,8 @@ import java.util.List;
  */
 @Getter
 @Setter
-@ConfigurationProperties(prefix = "wallet.device-attestation")
-public class DeviceAttestationProperties {
+@ConfigurationProperties(prefix = "wallet.device-integrity")
+public class DeviceIntegrityProperties {
 
     /**
      * off: no checks. monitor: verify and log, never block. enforce: reject get-token without a valid device proof.

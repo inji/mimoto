@@ -7,8 +7,8 @@ import com.nimbusds.jose.crypto.ECDSAVerifier;
 import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
-import io.mosip.mimoto.config.device.DeviceAttestationProperties;
-import io.mosip.mimoto.exception.DeviceAttestationException;
+import io.mosip.mimoto.config.device.DeviceIntegrityProperties;
+import io.mosip.mimoto.exception.DeviceIntegrityException;
 import io.mosip.mimoto.model.DeviceRegistration;
 import io.mosip.mimoto.model.DeviceRegistrationStatus;
 import io.mosip.mimoto.repository.DeviceRegistrationRepository;
@@ -53,12 +53,12 @@ public class DeviceProofVerifier {
 
     @Autowired
     public DeviceProofVerifier(DeviceRegistrationRepository repository, DeviceNonceService nonceService,
-                               DeviceAttestationProperties properties) {
+                               DeviceIntegrityProperties properties) {
         this(repository, nonceService, properties, Clock.systemUTC());
     }
 
     DeviceProofVerifier(DeviceRegistrationRepository repository, DeviceNonceService nonceService,
-                        DeviceAttestationProperties properties, Clock clock) {
+                        DeviceIntegrityProperties properties, Clock clock) {
         this.repository = repository;
         this.nonceService = nonceService;
         this.maxAge = Duration.ofSeconds(properties.getProofMaxAgeSeconds());
@@ -87,15 +87,15 @@ public class DeviceProofVerifier {
         }
 
         DeviceRegistration device = repository.findById(header.getKeyID())
-                .orElseThrow(() -> new DeviceAttestationException(DEVICE_NOT_REGISTERED, "unknown device key " + header.getKeyID()));
+                .orElseThrow(() -> new DeviceIntegrityException(DEVICE_NOT_REGISTERED, "unknown device key " + header.getKeyID()));
         if (device.getStatus() != DeviceRegistrationStatus.ACTIVE) {
-            throw new DeviceAttestationException(DEVICE_REVOKED, "device key is revoked");
+            throw new DeviceIntegrityException(DEVICE_REVOKED, "device key is revoked");
         }
         try {
             if (!jwt.verify(new ECDSAVerifier(ECKey.parse(device.getPublicKeyJwk())))) {
                 throw invalid("device proof signature is invalid");
             }
-        } catch (DeviceAttestationException e) {
+        } catch (DeviceIntegrityException e) {
             throw e;
         } catch (Exception e) {
             throw invalid("device proof signature could not be verified");
@@ -154,7 +154,7 @@ public class DeviceProofVerifier {
         }
     }
 
-    private static DeviceAttestationException invalid(String detail) {
-        return new DeviceAttestationException(INVALID_DEVICE_PROOF, detail);
+    private static DeviceIntegrityException invalid(String detail) {
+        return new DeviceIntegrityException(INVALID_DEVICE_PROOF, detail);
     }
 }

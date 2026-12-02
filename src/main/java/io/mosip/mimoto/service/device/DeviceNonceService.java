@@ -1,6 +1,6 @@
 package io.mosip.mimoto.service.device;
 
-import io.mosip.mimoto.config.device.DeviceAttestationProperties;
+import io.mosip.mimoto.config.device.DeviceIntegrityProperties;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
@@ -23,7 +23,7 @@ public class DeviceNonceService {
     private final Duration ttl;
     private final SecureRandom random = new SecureRandom();
 
-    public DeviceNonceService(DeviceNonceStore store, DeviceAttestationProperties properties) {
+    public DeviceNonceService(DeviceNonceStore store, DeviceIntegrityProperties properties) {
         this.store = store;
         this.ttl = Duration.ofSeconds(properties.getNonceTtlSeconds());
     }

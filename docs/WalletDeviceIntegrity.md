@@ -1,8 +1,8 @@
-# Wallet Device Attestation for get-token
+# Wallet Device Integrity for get-token
 
 ## Overview
 
-`/get-token/{issuer}` and `/v2/get-token/{issuer}` are open endpoints. Device attestation lets mimoto serve them only to genuine Inji Wallet installs:
+`/get-token/{issuer}` and `/v2/get-token/{issuer}` are open endpoints. Device integrity lets mimoto serve them only to genuine Inji Wallet installs:
 
 - **Register once per install.** The wallet proves with Google Play Integrity that it is a genuine Play-installed app on a genuine device, and registers a device public key.
 - **Prove on every call.** Each get-token request carries a short-lived JWT signed by that device key. Play Integrity is not called again.
@@ -123,7 +123,7 @@ Errors use `{ "error": "<code>", "error_description": "<message>" }`.
 
 ## Configuration
 
-Settings use the `wallet.device-attestation.*` prefix, not `mosip.inji.*`, because `/allProperties` publishes `mosip.inji.*` without authentication.
+Settings use the `wallet.device-integrity.*` prefix, not `mosip.inji.*`, because `/allProperties` publishes `mosip.inji.*` without authentication.
 
 | Property | Default | Description |
 |---|---|---|

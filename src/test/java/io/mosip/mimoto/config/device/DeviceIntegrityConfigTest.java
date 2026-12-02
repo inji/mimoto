@@ -12,13 +12,13 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 
-public class DeviceAttestationConfigTest {
+public class DeviceIntegrityConfigTest {
 
     @Test
     @SuppressWarnings("unchecked")
     public void should_runDeviceProofFilterBeforeSpringSecurity_when_registered() {
-        FilterRegistrationBean<DeviceProofFilter> registration = new DeviceAttestationConfig().deviceProofFilter(
-                mock(DeviceProofVerifier.class), new DeviceAttestationProperties(), mock(ObjectProvider.class));
+        FilterRegistrationBean<DeviceProofFilter> registration = new DeviceIntegrityConfig().deviceProofFilter(
+                mock(DeviceProofVerifier.class), new DeviceIntegrityProperties(), mock(ObjectProvider.class));
 
         // Spring Security reads form parameters, which consumes the body the proof's req_hash covers
         assertTrue(registration.getOrder() < SecurityProperties.DEFAULT_FILTER_ORDER,

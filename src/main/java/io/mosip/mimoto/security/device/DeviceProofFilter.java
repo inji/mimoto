@@ -2,9 +2,9 @@ package io.mosip.mimoto.security.device;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.MeterRegistry;
-import io.mosip.mimoto.config.device.DeviceAttestationProperties;
-import io.mosip.mimoto.config.device.DeviceAttestationProperties.Mode;
-import io.mosip.mimoto.exception.DeviceAttestationException;
+import io.mosip.mimoto.config.device.DeviceIntegrityProperties;
+import io.mosip.mimoto.config.device.DeviceIntegrityProperties.Mode;
+import io.mosip.mimoto.exception.DeviceIntegrityException;
 import io.mosip.mimoto.exception.ErrorConstants;
 import io.mosip.mimoto.service.device.DeviceProofVerifier;
 import jakarta.servlet.FilterChain;
@@ -20,7 +20,7 @@ import java.io.IOException;
 import java.util.Map;
 
 /**
- * Requires a valid device proof on get-token, depending on {@code wallet.device-attestation.mode}:
+ * Requires a valid device proof on get-token, depending on {@code wallet.device-integrity.mode}:
  * off passes every request through untouched, monitor verifies and records the outcome but never blocks,
  * enforce rejects requests whose proof does not verify.
  */
@@ -37,7 +37,7 @@ public class DeviceProofFilter extends OncePerRequestFilter {
     private final MeterRegistry meterRegistry;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    public DeviceProofFilter(DeviceProofVerifier verifier, DeviceAttestationProperties properties, MeterRegistry meterRegistry) {
+    public DeviceProofFilter(DeviceProofVerifier verifier, DeviceIntegrityProperties properties, MeterRegistry meterRegistry) {
         this.verifier = verifier;
         this.mode = properties.getMode();
         this.meterRegistry = meterRegistry;
@@ -70,7 +70,7 @@ public class DeviceProofFilter extends OncePerRequestFilter {
                     request.getRequestURI(), cached.body());
             record("valid");
             log.debug("Device proof accepted for {}", device);
-        } catch (DeviceAttestationException e) {
+        } catch (DeviceIntegrityException e) {
             record(e.getErrorCode());
             log.warn("Device proof rejected ({} mode): {} ({})", mode, e.getErrorCode(), e.getMessage());
             if (mode == Mode.ENFORCE) {

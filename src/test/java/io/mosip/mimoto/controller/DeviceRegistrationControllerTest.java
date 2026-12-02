@@ -1,6 +1,6 @@
 package io.mosip.mimoto.controller;
 
-import io.mosip.mimoto.exception.DeviceAttestationException;
+import io.mosip.mimoto.exception.DeviceIntegrityException;
 import io.mosip.mimoto.exception.ErrorConstants;
 import io.mosip.mimoto.model.DevicePlatform;
 import io.mosip.mimoto.service.device.DeviceNonceService;
@@ -57,7 +57,7 @@ public class DeviceRegistrationControllerTest {
 
     @Test
     public void should_return400WithErrorCode_when_nonceInvalid() throws Exception {
-        doThrow(new DeviceAttestationException(ErrorConstants.INVALID_NONCE, "detail not exposed"))
+        doThrow(new DeviceIntegrityException(ErrorConstants.INVALID_NONCE, "detail not exposed"))
                 .when(registrationService).register(any(), any(), any(), any());
 
         mockMvc.perform(post("/device/register").contentType(MediaType.APPLICATION_JSON).content(BODY))
@@ -68,7 +68,7 @@ public class DeviceRegistrationControllerTest {
 
     @Test
     public void should_return403_when_deviceRevoked() throws Exception {
-        doThrow(new DeviceAttestationException(ErrorConstants.DEVICE_REVOKED, "revoked"))
+        doThrow(new DeviceIntegrityException(ErrorConstants.DEVICE_REVOKED, "revoked"))
                 .when(registrationService).register(any(), any(), any(), any());
 
         mockMvc.perform(post("/device/register").contentType(MediaType.APPLICATION_JSON).content(BODY))
@@ -78,7 +78,7 @@ public class DeviceRegistrationControllerTest {
 
     @Test
     public void should_return503_when_playIntegrityUnavailable() throws Exception {
-        doThrow(new DeviceAttestationException(ErrorConstants.SERVER_UNAVAILABLE, "timeout"))
+        doThrow(new DeviceIntegrityException(ErrorConstants.SERVER_UNAVAILABLE, "timeout"))
                 .when(registrationService).register(any(), any(), any(), any());
 
         mockMvc.perform(post("/device/register").contentType(MediaType.APPLICATION_JSON).content(BODY))

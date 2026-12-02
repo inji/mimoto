@@ -4,7 +4,7 @@ import com.nimbusds.jose.util.JSONObjectUtils;
 import io.mosip.mimoto.constant.SwaggerLiteralConstants;
 import io.mosip.mimoto.dto.device.DeviceNonceResponse;
 import io.mosip.mimoto.dto.device.DeviceRegistrationRequest;
-import io.mosip.mimoto.exception.DeviceAttestationException;
+import io.mosip.mimoto.exception.DeviceIntegrityException;
 import io.mosip.mimoto.exception.ErrorConstants;
 import io.mosip.mimoto.service.device.DeviceNonceService;
 import io.mosip.mimoto.service.device.DeviceRegistrationService;
@@ -50,12 +50,12 @@ public class DeviceRegistrationController {
     public ResponseEntity<Object> register(@RequestBody DeviceRegistrationRequest request) {
         try {
             if (request.platform() == null || request.publicKeyJwk() == null) {
-                throw new DeviceAttestationException(ErrorConstants.INVALID_REQUEST, "platform and public_key_jwk are required");
+                throw new DeviceIntegrityException(ErrorConstants.INVALID_REQUEST, "platform and public_key_jwk are required");
             }
             registrationService.register(request.platform(), request.nonce(),
                     JSONObjectUtils.toJSONString(request.publicKeyJwk()), request.integrityToken());
             return ResponseEntity.status(HttpStatus.CREATED).build();
-        } catch (DeviceAttestationException e) {
+        } catch (DeviceIntegrityException e) {
             log.warn("Device registration rejected: {} ({})", e.getErrorCode(), e.getMessage());
             return error(e.getErrorCode());
         }

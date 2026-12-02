@@ -7,7 +7,7 @@ import java.util.Map;
 /**
  * Verifies a platform attestation that is bound to an expected nonce.
  */
-public interface DeviceAttestationVerifier {
+public interface PlatformAttestationVerifier {
 
     DevicePlatform platform();
 
@@ -15,7 +15,7 @@ public interface DeviceAttestationVerifier {
      * @param attestation   the platform attestation sent by the wallet (e.g. a Play Integrity token)
      * @param expectedNonce the value the attestation must have been requested for
      * @return a verdict summary to keep for audit
-     * @throws io.mosip.mimoto.exception.DeviceAttestationException when the attestation is not acceptable
+     * @throws io.mosip.mimoto.exception.DeviceIntegrityException when the attestation is not acceptable
      */
     Map<String, Object> verify(String attestation, String expectedNonce);
 }

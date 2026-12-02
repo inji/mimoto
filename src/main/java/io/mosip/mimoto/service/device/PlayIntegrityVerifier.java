@@ -1,12 +1,12 @@
 package io.mosip.mimoto.service.device;
 
-import io.mosip.mimoto.config.device.DeviceAttestationProperties;
+import io.mosip.mimoto.config.device.DeviceIntegrityProperties;
 import io.mosip.mimoto.dto.device.PlayIntegrityDecodeResponse;
 import io.mosip.mimoto.dto.device.PlayIntegrityDecodeResponse.AppIntegrity;
 import io.mosip.mimoto.dto.device.PlayIntegrityDecodeResponse.DeviceIntegrity;
 import io.mosip.mimoto.dto.device.PlayIntegrityDecodeResponse.RequestDetails;
 import io.mosip.mimoto.dto.device.PlayIntegrityDecodeResponse.TokenPayloadExternal;
-import io.mosip.mimoto.exception.DeviceAttestationException;
+import io.mosip.mimoto.exception.DeviceIntegrityException;
 import io.mosip.mimoto.model.DevicePlatform;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -42,7 +42,7 @@ import static io.mosip.mimoto.exception.ErrorConstants.SERVER_UNAVAILABLE;
  */
 @Slf4j
 @Component
-public class PlayIntegrityVerifier implements DeviceAttestationVerifier {
+public class PlayIntegrityVerifier implements PlatformAttestationVerifier {
 
     static final String SCOPE = "https://www.googleapis.com/auth/playintegrity";
     static final String DECODE_URL = "https://playintegrity.googleapis.com/v1/{packageName}:decodeIntegrityToken";
@@ -52,18 +52,18 @@ public class PlayIntegrityVerifier implements DeviceAttestationVerifier {
 
     private final RestTemplate restTemplate;
     private final GoogleServiceAccountTokenProvider tokenProvider;
-    private final DeviceAttestationProperties.Android config;
+    private final DeviceIntegrityProperties.Android config;
     private final Clock clock;
 
     @Autowired
     public PlayIntegrityVerifier(@Qualifier("playIntegrityRestTemplate") RestTemplate restTemplate,
                                  GoogleServiceAccountTokenProvider tokenProvider,
-                                 DeviceAttestationProperties properties) {
+                                 DeviceIntegrityProperties properties) {
         this(restTemplate, tokenProvider, properties, Clock.systemUTC());
     }
 
     PlayIntegrityVerifier(RestTemplate restTemplate, GoogleServiceAccountTokenProvider tokenProvider,
-                          DeviceAttestationProperties properties, Clock clock) {
+                          DeviceIntegrityProperties properties, Clock clock) {
         this.restTemplate = restTemplate;
         this.tokenProvider = tokenProvider;
         this.config = properties.getAndroid();
@@ -78,11 +78,11 @@ public class PlayIntegrityVerifier implements DeviceAttestationVerifier {
     @Override
     public Map<String, Object> verify(String integrityToken, String expectedNonce) {
         if (StringUtils.isBlank(config.getPackageName()) || config.getCertSha256Digests().isEmpty()) {
-            throw new DeviceAttestationException(ATTESTATION_FAILED,
+            throw new DeviceIntegrityException(ATTESTATION_FAILED,
                     "Play Integrity package name or certificate digests are not configured");
         }
         if (StringUtils.isBlank(integrityToken)) {
-            throw new DeviceAttestationException(ATTESTATION_FAILED, "Integrity token is missing");
+            throw new DeviceIntegrityException(ATTESTATION_FAILED, "Integrity token is missing");
         }
         TokenPayloadExternal payload = decode(integrityToken);
         RequestDetails request = required(payload.requestDetails(), "requestDetails");
@@ -104,7 +104,7 @@ public class PlayIntegrityVerifier implements DeviceAttestationVerifier {
                 "device verdict not accepted: " + deviceVerdicts);
         if (showcaseApp) {
             log.warn("SHOWCASE: accepting UNRECOGNIZED_VERSION for {} with an allowed signing certificate; "
-                    + "disable wallet.device-attestation.android.allow-unrecognized-app in production", app.packageName());
+                    + "disable wallet.device-integrity.android.allow-unrecognized-app in production", app.packageName());
         }
 
         Map<String, Object> summary = new LinkedHashMap<>();
@@ -125,9 +125,9 @@ public class PlayIntegrityVerifier implements DeviceAttestationVerifier {
                     PlayIntegrityDecodeResponse.class, config.getPackageName());
             return required(response == null ? null : response.tokenPayloadExternal(), "tokenPayloadExternal");
         } catch (HttpClientErrorException e) {
-            throw new DeviceAttestationException(ATTESTATION_FAILED, "Google rejected the integrity token: " + e.getStatusCode(), e);
+            throw new DeviceIntegrityException(ATTESTATION_FAILED, "Google rejected the integrity token: " + e.getStatusCode(), e);
         } catch (RestClientException e) {
-            throw new DeviceAttestationException(SERVER_UNAVAILABLE, "Play Integrity API is unavailable", e);
+            throw new DeviceIntegrityException(SERVER_UNAVAILABLE, "Play Integrity API is unavailable", e);
         }
     }
 
@@ -136,7 +136,7 @@ public class PlayIntegrityVerifier implements DeviceAttestationVerifier {
         try {
             issuedAt = Long.parseLong(timestampMillis);
         } catch (NumberFormatException e) {
-            throw new DeviceAttestationException(ATTESTATION_FAILED, "invalid token timestamp");
+            throw new DeviceIntegrityException(ATTESTATION_FAILED, "invalid token timestamp");
         }
         Instant issued = Instant.ofEpochMilli(issuedAt);
         Instant now = clock.instant();
@@ -190,14 +190,14 @@ public class PlayIntegrityVerifier implements DeviceAttestationVerifier {
 
     private static <T> T required(T value, String name) {
         if (value == null) {
-            throw new DeviceAttestationException(ATTESTATION_FAILED, "verdict is missing " + name);
+            throw new DeviceIntegrityException(ATTESTATION_FAILED, "verdict is missing " + name);
         }
         return value;
     }
 
     private static void check(boolean condition, String failure) {
         if (!condition) {
-            throw new DeviceAttestationException(ATTESTATION_FAILED, failure);
+            throw new DeviceIntegrityException(ATTESTATION_FAILED, failure);
         }
     }
 }

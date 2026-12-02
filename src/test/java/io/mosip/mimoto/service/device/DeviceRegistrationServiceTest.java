@@ -5,8 +5,8 @@ import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
-import io.mosip.mimoto.config.device.DeviceAttestationProperties;
-import io.mosip.mimoto.exception.DeviceAttestationException;
+import io.mosip.mimoto.config.device.DeviceIntegrityProperties;
+import io.mosip.mimoto.exception.DeviceIntegrityException;
 import io.mosip.mimoto.model.DevicePlatform;
 import io.mosip.mimoto.model.DeviceRegistration;
 import io.mosip.mimoto.model.DeviceRegistrationStatus;
@@ -30,16 +30,16 @@ public class DeviceRegistrationServiceTest {
 
     private DeviceNonceService nonceService;
     private DeviceRegistrationRepository repository;
-    private DeviceAttestationVerifier verifier;
+    private PlatformAttestationVerifier verifier;
     private DeviceRegistrationService service;
     private ECKey deviceKey;
 
     @Before
     public void setUp() throws Exception {
-        nonceService = new DeviceNonceService(new InMemoryDeviceNonceStore(), new DeviceAttestationProperties());
+        nonceService = new DeviceNonceService(new InMemoryDeviceNonceStore(), new DeviceIntegrityProperties());
         repository = mock(DeviceRegistrationRepository.class);
         when(repository.findById(anyString())).thenReturn(Optional.empty());
-        verifier = mock(DeviceAttestationVerifier.class);
+        verifier = mock(PlatformAttestationVerifier.class);
         when(verifier.platform()).thenReturn(DevicePlatform.ANDROID);
         when(verifier.verify(anyString(), anyString())).thenReturn(Map.of("appRecognitionVerdict", "PLAY_RECOGNIZED"));
         service = new DeviceRegistrationService(nonceService, repository, List.of(verifier));
@@ -95,7 +95,7 @@ public class DeviceRegistrationServiceTest {
         revoked.setStatus(DeviceRegistrationStatus.REVOKED);
         when(repository.findById(revoked.getJwkThumbprint())).thenReturn(Optional.of(revoked));
 
-        DeviceAttestationException e = assertThrows(DeviceAttestationException.class,
+        DeviceIntegrityException e = assertThrows(DeviceIntegrityException.class,
                 () -> service.register(DevicePlatform.ANDROID, nonceService.issue(), publicJwk(), "integrity-token"));
 
         assertEquals("device_revoked", e.getErrorCode());
@@ -108,7 +108,7 @@ public class DeviceRegistrationServiceTest {
         String nonce = nonceService.issue();
         service.register(DevicePlatform.ANDROID, nonce, publicJwk(), "integrity-token");
 
-        DeviceAttestationException e = assertThrows(DeviceAttestationException.class,
+        DeviceIntegrityException e = assertThrows(DeviceIntegrityException.class,
                 () -> service.register(DevicePlatform.ANDROID, nonce, publicJwk(), "integrity-token"));
 
         assertEquals("invalid_nonce", e.getErrorCode());
@@ -122,7 +122,7 @@ public class DeviceRegistrationServiceTest {
         ECKey otherCurve = new ECKeyGenerator(Curve.P_384).generate();
 
         for (String bad : List.of("not-json", rsa.toPublicJWK().toJSONString(), otherCurve.toPublicJWK().toJSONString(), deviceKey.toJSONString())) {
-            DeviceAttestationException e = assertThrows(DeviceAttestationException.class,
+            DeviceIntegrityException e = assertThrows(DeviceIntegrityException.class,
                     () -> service.register(DevicePlatform.ANDROID, nonce, bad, "integrity-token"));
             assertEquals("invalid_request", e.getErrorCode());
         }
@@ -132,7 +132,7 @@ public class DeviceRegistrationServiceTest {
 
     @Test
     public void should_reject_when_platformHasNoVerifier() {
-        DeviceAttestationException e = assertThrows(DeviceAttestationException.class,
+        DeviceIntegrityException e = assertThrows(DeviceIntegrityException.class,
                 () -> service.register(DevicePlatform.IOS, nonceService.issue(), publicJwk(), "attestation"));
 
         assertEquals("invalid_request", e.getErrorCode());
@@ -141,9 +141,9 @@ public class DeviceRegistrationServiceTest {
     @Test
     public void should_notStore_when_attestationFails() {
         when(verifier.verify(anyString(), anyString()))
-                .thenThrow(new DeviceAttestationException(io.mosip.mimoto.exception.ErrorConstants.ATTESTATION_FAILED, "nonce mismatch"));
+                .thenThrow(new DeviceIntegrityException(io.mosip.mimoto.exception.ErrorConstants.ATTESTATION_FAILED, "nonce mismatch"));
 
-        assertThrows(DeviceAttestationException.class,
+        assertThrows(DeviceIntegrityException.class,
                 () -> service.register(DevicePlatform.ANDROID, nonceService.issue(), publicJwk(), "integrity-token"));
         verify(repository, never()).save(any());
     }

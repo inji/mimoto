@@ -1,7 +1,7 @@
 package io.mosip.mimoto.service.device;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.mosip.mimoto.config.device.DeviceAttestationProperties;
+import io.mosip.mimoto.config.device.DeviceIntegrityProperties;
 import io.mosip.mimoto.repository.DeviceRegistrationRepository;
 import org.junit.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -11,13 +11,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * Starts the device attestation services the way Spring creates them, so a constructor Spring
+ * Starts the device integrity services the way Spring creates them, so a constructor Spring
  * cannot choose fails here rather than at application startup.
  */
-public class DeviceAttestationContextTest {
+public class DeviceIntegrityContextTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withBean(DeviceAttestationProperties.class)
+            .withBean(DeviceIntegrityProperties.class)
             .withBean(ObjectMapper.class)
             .withBean("playIntegrityRestTemplate", RestTemplate.class)
             .withBean(DeviceRegistrationRepository.class, () -> mock(DeviceRegistrationRepository.class))
@@ -29,7 +29,7 @@ public class DeviceAttestationContextTest {
             .withBean(DeviceProofVerifier.class);
 
     @Test
-    public void should_createDeviceAttestationServices_when_wiredBySpring() {
+    public void should_createDeviceIntegrityServices_when_wiredBySpring() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).hasSingleBean(GoogleServiceAccountTokenProvider.class);

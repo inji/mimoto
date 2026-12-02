@@ -1,9 +1,9 @@
 package io.mosip.mimoto.controller;
 
-import io.mosip.mimoto.config.device.DeviceAttestationProperties;
-import io.mosip.mimoto.config.device.DeviceAttestationProperties.Mode;
+import io.mosip.mimoto.config.device.DeviceIntegrityProperties;
+import io.mosip.mimoto.config.device.DeviceIntegrityProperties.Mode;
 import io.mosip.mimoto.dto.idp.TokenResponseDTO;
-import io.mosip.mimoto.exception.DeviceAttestationException;
+import io.mosip.mimoto.exception.DeviceIntegrityException;
 import io.mosip.mimoto.exception.ErrorConstants;
 import io.mosip.mimoto.security.device.DeviceProofFilter;
 import io.mosip.mimoto.service.IdpService;
@@ -49,7 +49,7 @@ public class IdpControllerDeviceProofTest {
 
     @SuppressWarnings("unchecked")
     private MockMvc mvc(Mode mode) {
-        DeviceAttestationProperties properties = new DeviceAttestationProperties();
+        DeviceIntegrityProperties properties = new DeviceIntegrityProperties();
         properties.setMode(mode);
         IdpController controller = new IdpController(mock(RestClientService.class), mock(JoseUtil.class), idpService, mock(RequestValidator.class));
         return MockMvcBuilders.standaloneSetup(controller)
@@ -60,7 +60,7 @@ public class IdpControllerDeviceProofTest {
     @Test
     public void should_blockBothGetTokenEndpoints_when_enforceAndNoProof() throws Exception {
         when(verifier.verify(isNull(), anyString(), anyString(), any()))
-                .thenThrow(new DeviceAttestationException(ErrorConstants.INVALID_DEVICE_PROOF, "device proof is missing"));
+                .thenThrow(new DeviceIntegrityException(ErrorConstants.INVALID_DEVICE_PROOF, "device proof is missing"));
         MockMvc mvc = mvc(Mode.ENFORCE);
 
         for (String path : new String[]{"/v2/get-token/issuerX", "/get-token/issuerX"}) {
@@ -87,7 +87,7 @@ public class IdpControllerDeviceProofTest {
     @Test
     public void should_allowGetToken_when_monitorAndNoProof() throws Exception {
         when(verifier.verify(any(), anyString(), anyString(), any()))
-                .thenThrow(new DeviceAttestationException(ErrorConstants.INVALID_DEVICE_PROOF, "device proof is missing"));
+                .thenThrow(new DeviceIntegrityException(ErrorConstants.INVALID_DEVICE_PROOF, "device proof is missing"));
 
         mvc(Mode.MONITOR).perform(post("/get-token/issuerX").contentType(MediaType.APPLICATION_FORM_URLENCODED).content(FORM))
                 .andExpect(status().isOk());

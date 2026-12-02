@@ -9,8 +9,8 @@ import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
-import io.mosip.mimoto.config.device.DeviceAttestationProperties;
-import io.mosip.mimoto.exception.DeviceAttestationException;
+import io.mosip.mimoto.config.device.DeviceIntegrityProperties;
+import io.mosip.mimoto.exception.DeviceIntegrityException;
 import io.mosip.mimoto.model.DeviceRegistration;
 import io.mosip.mimoto.model.DeviceRegistrationStatus;
 import io.mosip.mimoto.repository.DeviceRegistrationRepository;
@@ -46,8 +46,8 @@ public class DeviceProofVerifierTest {
     @Before
     public void setUp() throws Exception {
         repository = mock(DeviceRegistrationRepository.class);
-        nonceService = new DeviceNonceService(new InMemoryDeviceNonceStore(), new DeviceAttestationProperties());
-        verifier = new DeviceProofVerifier(repository, nonceService, new DeviceAttestationProperties(), Clock.fixed(NOW, ZoneOffset.UTC));
+        nonceService = new DeviceNonceService(new InMemoryDeviceNonceStore(), new DeviceIntegrityProperties());
+        verifier = new DeviceProofVerifier(repository, nonceService, new DeviceIntegrityProperties(), Clock.fixed(NOW, ZoneOffset.UTC));
         deviceKey = new ECKeyGenerator(Curve.P_256).generate();
         thumbprint = deviceKey.computeThumbprint().toString();
         registration = new DeviceRegistration();
@@ -84,7 +84,7 @@ public class DeviceProofVerifierTest {
     }
 
     private void assertRejected(String code, String proof, byte[] body) {
-        DeviceAttestationException e = assertThrows(DeviceAttestationException.class,
+        DeviceIntegrityException e = assertThrows(DeviceIntegrityException.class,
                 () -> verifier.verify(proof, "POST", PATH, body));
         assertEquals(code, e.getErrorCode());
     }

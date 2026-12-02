@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.crypto.RSASSAVerifier;
 import com.nimbusds.jwt.SignedJWT;
-import io.mosip.mimoto.config.device.DeviceAttestationProperties;
+import io.mosip.mimoto.config.device.DeviceIntegrityProperties;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
@@ -34,7 +34,7 @@ public class GoogleServiceAccountTokenProviderTest {
 
     private RestTemplate restTemplate;
     private KeyPair keyPair;
-    private DeviceAttestationProperties properties;
+    private DeviceIntegrityProperties properties;
     private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-10-12T10:00:00Z"));
     private final Clock clock = new Clock() {
         public java.time.ZoneId getZone() { return ZoneOffset.UTC; }
@@ -59,7 +59,7 @@ public class GoogleServiceAccountTokenProviderTest {
                 "private_key_id", "key-1",
                 "private_key", pem,
                 "token_uri", "https://oauth2.googleapis.com/token")));
-        properties = new DeviceAttestationProperties();
+        properties = new DeviceIntegrityProperties();
         properties.getGoogle().setServiceAccountKeyPath(keyFile.toString());
     }
 

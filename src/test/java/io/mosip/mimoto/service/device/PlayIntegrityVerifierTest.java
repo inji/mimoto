@@ -1,12 +1,12 @@
 package io.mosip.mimoto.service.device;
 
-import io.mosip.mimoto.config.device.DeviceAttestationProperties;
+import io.mosip.mimoto.config.device.DeviceIntegrityProperties;
 import io.mosip.mimoto.dto.device.PlayIntegrityDecodeResponse;
 import io.mosip.mimoto.dto.device.PlayIntegrityDecodeResponse.AppIntegrity;
 import io.mosip.mimoto.dto.device.PlayIntegrityDecodeResponse.DeviceIntegrity;
 import io.mosip.mimoto.dto.device.PlayIntegrityDecodeResponse.RequestDetails;
 import io.mosip.mimoto.dto.device.PlayIntegrityDecodeResponse.TokenPayloadExternal;
-import io.mosip.mimoto.exception.DeviceAttestationException;
+import io.mosip.mimoto.exception.DeviceIntegrityException;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
@@ -37,14 +37,14 @@ public class PlayIntegrityVerifierTest {
 
     private RestTemplate restTemplate;
     private PlayIntegrityVerifier verifier;
-    private DeviceAttestationProperties properties;
+    private DeviceIntegrityProperties properties;
 
     @Before
     public void setUp() {
         restTemplate = mock(RestTemplate.class);
         GoogleServiceAccountTokenProvider tokenProvider = mock(GoogleServiceAccountTokenProvider.class);
         when(tokenProvider.getAccessToken(PlayIntegrityVerifier.SCOPE)).thenReturn("google-access-token");
-        properties = new DeviceAttestationProperties();
+        properties = new DeviceIntegrityProperties();
         properties.getAndroid().setPackageName(PACKAGE);
         properties.getAndroid().setCertSha256Digests(List.of(DIGEST));
         verifier = new PlayIntegrityVerifier(restTemplate, tokenProvider, properties, Clock.fixed(NOW, ZoneOffset.UTC));
@@ -71,7 +71,7 @@ public class PlayIntegrityVerifierTest {
 
     private void assertRejected(TokenPayloadExternal payload) {
         googleReturns(payload);
-        DeviceAttestationException e = assertThrows(DeviceAttestationException.class, () -> verifier.verify("token", NONCE));
+        DeviceIntegrityException e = assertThrows(DeviceIntegrityException.class, () -> verifier.verify("token", NONCE));
         assertEquals("attestation_failed", e.getErrorCode());
     }
 
@@ -116,7 +116,7 @@ public class PlayIntegrityVerifierTest {
         googleReturns(payload(PACKAGE, NONCE + "=", NOW, "UNRECOGNIZED_VERSION", PACKAGE, List.of(DIGEST),
                 List.of("MEETS_DEVICE_INTEGRITY")));
 
-        DeviceAttestationException e = assertThrows(DeviceAttestationException.class,
+        DeviceIntegrityException e = assertThrows(DeviceIntegrityException.class,
                 () -> verifier.verify("token", NONCE));
         assertTrue(e.getMessage().contains("app not recognized by Play"));
     }
@@ -201,7 +201,7 @@ public class PlayIntegrityVerifierTest {
     public void should_rejectWithoutCallingGoogle_when_notConfigured() {
         properties.getAndroid().setCertSha256Digests(List.of());
 
-        assertThrows(DeviceAttestationException.class, () -> verifier.verify("token", NONCE));
+        assertThrows(DeviceIntegrityException.class, () -> verifier.verify("token", NONCE));
         verifyNoInteractions(restTemplate);
     }
 
@@ -211,7 +211,7 @@ public class PlayIntegrityVerifierTest {
                 .thenThrow(new HttpClientErrorException(HttpStatus.BAD_REQUEST));
 
         assertEquals("attestation_failed",
-                assertThrows(DeviceAttestationException.class, () -> verifier.verify("token", NONCE)).getErrorCode());
+                assertThrows(DeviceIntegrityException.class, () -> verifier.verify("token", NONCE)).getErrorCode());
     }
 
     @Test
@@ -220,6 +220,6 @@ public class PlayIntegrityVerifierTest {
                 .thenThrow(new ResourceAccessException("timeout"));
 
         assertEquals("server_unavailable",
-                assertThrows(DeviceAttestationException.class, () -> verifier.verify("token", NONCE)).getErrorCode());
+                assertThrows(DeviceIntegrityException.class, () -> verifier.verify("token", NONCE)).getErrorCode());
     }
 }

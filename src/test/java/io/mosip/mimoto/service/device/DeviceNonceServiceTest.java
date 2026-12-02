@@ -1,6 +1,6 @@
 package io.mosip.mimoto.service.device;
 
-import io.mosip.mimoto.config.device.DeviceAttestationProperties;
+import io.mosip.mimoto.config.device.DeviceIntegrityProperties;
 import org.junit.Test;
 
 import java.time.Duration;
@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class DeviceNonceServiceTest {
 
     private DeviceNonceService serviceWithTtl(long ttlSeconds) {
-        DeviceAttestationProperties properties = new DeviceAttestationProperties();
+        DeviceIntegrityProperties properties = new DeviceIntegrityProperties();
         properties.setNonceTtlSeconds(ttlSeconds);
         return new DeviceNonceService(new InMemoryDeviceNonceStore(), properties);
     }

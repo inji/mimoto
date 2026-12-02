@@ -1,7 +1,7 @@
 package io.mosip.mimoto.service.device;
 
-import io.mosip.mimoto.config.device.DeviceAttestationProperties;
-import io.mosip.mimoto.exception.DeviceAttestationException;
+import io.mosip.mimoto.config.device.DeviceIntegrityProperties;
+import io.mosip.mimoto.exception.DeviceIntegrityException;
 import io.mosip.mimoto.model.DevicePlatform;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -53,9 +53,9 @@ import static io.mosip.mimoto.exception.ErrorConstants.ATTESTATION_FAILED;
  */
 @Slf4j
 @Component
-public class AppleAppAttestVerifier implements DeviceAttestationVerifier {
+public class AppleAppAttestVerifier implements PlatformAttestationVerifier {
 
-    static final String BUNDLED_ROOT_CA = "device-attestation/Apple_App_Attestation_Root_CA.pem";
+    static final String BUNDLED_ROOT_CA = "device-integrity/Apple_App_Attestation_Root_CA.pem";
     /** credCert extension holding SHA-256(authData || clientDataHash). */
     static final String NONCE_EXTENSION_OID = "1.2.840.113635.100.8.2";
     static final String FORMAT = "apple-appattest";
@@ -70,16 +70,16 @@ public class AppleAppAttestVerifier implements DeviceAttestationVerifier {
     /** Generous bound: real attestation objects are about 5 KB. */
     private static final int MAX_ATTESTATION_BYTES = 64 * 1024;
 
-    private final DeviceAttestationProperties.Ios config;
+    private final DeviceIntegrityProperties.Ios config;
     private final TrustAnchor rootCa;
     private final Clock clock;
 
     @Autowired
-    public AppleAppAttestVerifier(DeviceAttestationProperties properties) {
+    public AppleAppAttestVerifier(DeviceIntegrityProperties properties) {
         this(properties, Clock.systemUTC());
     }
 
-    AppleAppAttestVerifier(DeviceAttestationProperties properties, Clock clock) {
+    AppleAppAttestVerifier(DeviceIntegrityProperties properties, Clock clock) {
         this.config = properties.getIos();
         this.rootCa = new TrustAnchor(loadRootCa(config.getRootCaPath()), null);
         this.clock = clock;
@@ -93,13 +93,13 @@ public class AppleAppAttestVerifier implements DeviceAttestationVerifier {
     @Override
     public Map<String, Object> verify(String attestation, String expectedNonce) {
         if (StringUtils.isBlank(config.getTeamId()) || StringUtils.isBlank(config.getBundleId())) {
-            throw new DeviceAttestationException(ATTESTATION_FAILED, "App Attest team ID or bundle ID is not configured");
+            throw new DeviceIntegrityException(ATTESTATION_FAILED, "App Attest team ID or bundle ID is not configured");
         }
         if (StringUtils.isBlank(attestation)) {
-            throw new DeviceAttestationException(ATTESTATION_FAILED, "Attestation is missing");
+            throw new DeviceIntegrityException(ATTESTATION_FAILED, "Attestation is missing");
         }
         if (expectedNonce == null) {
-            throw new DeviceAttestationException(ATTESTATION_FAILED, "Expected nonce is missing");
+            throw new DeviceIntegrityException(ATTESTATION_FAILED, "Expected nonce is missing");
         }
 
         // Decode the CBOR attestation object: { fmt, attStmt: { x5c, receipt }, authData }
@@ -157,7 +157,7 @@ public class AppleAppAttestVerifier implements DeviceAttestationVerifier {
             parameters.setDate(Date.from(clock.instant()));
             CertPathValidator.getInstance("PKIX").validate(path, parameters);
         } catch (GeneralSecurityException e) {
-            throw new DeviceAttestationException(ATTESTATION_FAILED,
+            throw new DeviceIntegrityException(ATTESTATION_FAILED,
                     "certificate chain does not lead to the Apple App Attestation Root CA: " + e.getMessage(), e);
         }
     }
@@ -178,7 +178,7 @@ public class AppleAppAttestVerifier implements DeviceAttestationVerifier {
     }
 
     private boolean aaguidAllowed(byte[] aaguid) {
-        if (config.getEnvironment() == DeviceAttestationProperties.Ios.Environment.PRODUCTION) {
+        if (config.getEnvironment() == DeviceIntegrityProperties.Ios.Environment.PRODUCTION) {
             return Arrays.equals(AAGUID_PRODUCTION, aaguid);
         }
         return AAGUID_DEVELOPMENT.stream().anyMatch(expected -> Arrays.equals(expected, aaguid));
@@ -198,13 +198,13 @@ public class AppleAppAttestVerifier implements DeviceAttestationVerifier {
             Der nonce = Der.parse(tagged.content(), 0, 0x04);        // OCTET STRING
             return nonce.content();
         } catch (IllegalArgumentException e) {
-            throw new DeviceAttestationException(ATTESTATION_FAILED, "malformed nonce extension", e);
+            throw new DeviceIntegrityException(ATTESTATION_FAILED, "malformed nonce extension", e);
         }
     }
 
     static byte[] uncompressedPoint(X509Certificate certificate) {
         if (!(certificate.getPublicKey() instanceof ECPublicKey key) || key.getParams().getCurve().getField().getFieldSize() != 256) {
-            throw new DeviceAttestationException(ATTESTATION_FAILED, "credential certificate key is not EC P-256");
+            throw new DeviceIntegrityException(ATTESTATION_FAILED, "credential certificate key is not EC P-256");
         }
         byte[] point = new byte[65];
         point[0] = 0x04;
@@ -230,7 +230,7 @@ public class AppleAppAttestVerifier implements DeviceAttestationVerifier {
             }
             return chain;
         } catch (CertificateException e) {
-            throw new DeviceAttestationException(ATTESTATION_FAILED, "x5c holds an invalid certificate", e);
+            throw new DeviceIntegrityException(ATTESTATION_FAILED, "x5c holds an invalid certificate", e);
         }
     }
 
@@ -251,7 +251,7 @@ public class AppleAppAttestVerifier implements DeviceAttestationVerifier {
         try {
             return CborReader.decodeSingle(bytes);
         } catch (IllegalArgumentException e) {
-            throw new DeviceAttestationException(ATTESTATION_FAILED, "attestation is not valid CBOR", e);
+            throw new DeviceIntegrityException(ATTESTATION_FAILED, "attestation is not valid CBOR", e);
         }
     }
 
@@ -265,7 +265,7 @@ public class AppleAppAttestVerifier implements DeviceAttestationVerifier {
             check(bytes.length > 0 && bytes.length <= MAX_ATTESTATION_BYTES, "attestation size is out of range");
             return bytes;
         } catch (IllegalArgumentException e) {
-            throw new DeviceAttestationException(ATTESTATION_FAILED, "attestation is not base64", e);
+            throw new DeviceIntegrityException(ATTESTATION_FAILED, "attestation is not base64", e);
         }
     }
 
@@ -299,7 +299,7 @@ public class AppleAppAttestVerifier implements DeviceAttestationVerifier {
 
     private static void check(boolean condition, String failure) {
         if (!condition) {
-            throw new DeviceAttestationException(ATTESTATION_FAILED, failure);
+            throw new DeviceIntegrityException(ATTESTATION_FAILED, failure);
         }
     }
 
@@ -329,7 +329,7 @@ public class AppleAppAttestVerifier implements DeviceAttestationVerifier {
                 }
                 check(reader.position() == data.length, "authData has trailing bytes");
             } catch (IllegalArgumentException e) {
-                throw new DeviceAttestationException(ATTESTATION_FAILED, "authData is malformed", e);
+                throw new DeviceIntegrityException(ATTESTATION_FAILED, "authData is malformed", e);
             }
             return new AuthenticatorData(rpIdHash, counter, aaguid, credentialId, extensions);
         }

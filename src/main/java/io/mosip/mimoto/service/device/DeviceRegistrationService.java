@@ -3,7 +3,7 @@ package io.mosip.mimoto.service.device;
 import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.jwk.JWK;
-import io.mosip.mimoto.exception.DeviceAttestationException;
+import io.mosip.mimoto.exception.DeviceIntegrityException;
 import io.mosip.mimoto.model.DevicePlatform;
 import io.mosip.mimoto.model.DeviceRegistration;
 import io.mosip.mimoto.model.DeviceRegistrationStatus;
@@ -40,29 +40,29 @@ public class DeviceRegistrationService {
 
     private final DeviceNonceService nonceService;
     private final DeviceRegistrationRepository repository;
-    private final Map<DevicePlatform, DeviceAttestationVerifier> verifiers;
+    private final Map<DevicePlatform, PlatformAttestationVerifier> verifiers;
 
     public DeviceRegistrationService(DeviceNonceService nonceService,
                                      DeviceRegistrationRepository repository,
-                                     List<DeviceAttestationVerifier> verifiers) {
+                                     List<PlatformAttestationVerifier> verifiers) {
         this.nonceService = nonceService;
         this.repository = repository;
         this.verifiers = verifiers.stream()
-                .collect(Collectors.toUnmodifiableMap(DeviceAttestationVerifier::platform, Function.identity()));
+                .collect(Collectors.toUnmodifiableMap(PlatformAttestationVerifier::platform, Function.identity()));
     }
 
     @Transactional
     public void register(DevicePlatform platform, String nonce, String publicKeyJwk, String attestation) {
-        DeviceAttestationVerifier verifier = verifiers.get(platform);
+        PlatformAttestationVerifier verifier = verifiers.get(platform);
         if (verifier == null) {
-            throw new DeviceAttestationException(INVALID_REQUEST, "Unsupported platform: " + platform);
+            throw new DeviceIntegrityException(INVALID_REQUEST, "Unsupported platform: " + platform);
         }
         ECKey publicKey = parseDeviceKey(publicKeyJwk);
         String thumbprint = thumbprint(publicKey);
 
         // Consume before calling the platform so a replayed request never reaches Google
         if (!nonceService.consume(nonce)) {
-            throw new DeviceAttestationException(INVALID_NONCE, "Registration nonce is unknown, expired or already used");
+            throw new DeviceIntegrityException(INVALID_NONCE, "Registration nonce is unknown, expired or already used");
         }
         Map<String, Object> verdict = verifier.verify(attestation, integrityNonce(nonce, thumbprint));
 
@@ -74,7 +74,7 @@ public class DeviceRegistrationService {
             registration.setPublicKeyJwk(publicKey.toJSONString());
             registration.setStatus(DeviceRegistrationStatus.ACTIVE);
         } else if (registration.getStatus() == DeviceRegistrationStatus.REVOKED) {
-            throw new DeviceAttestationException(DEVICE_REVOKED, "Device key is revoked");
+            throw new DeviceIntegrityException(DEVICE_REVOKED, "Device key is revoked");
         }
         registration.setAttestationVerdict(verdict);
         repository.save(registration);
@@ -99,13 +99,13 @@ public class DeviceRegistrationService {
         try {
             jwk = JWK.parse(publicKeyJwk);
         } catch (Exception e) {
-            throw new DeviceAttestationException(INVALID_REQUEST, "public_key_jwk is not a valid JWK");
+            throw new DeviceIntegrityException(INVALID_REQUEST, "public_key_jwk is not a valid JWK");
         }
         if (!(jwk instanceof ECKey ecKey) || !Curve.P_256.equals(ecKey.getCurve())) {
-            throw new DeviceAttestationException(INVALID_REQUEST, "public_key_jwk must be an EC P-256 key");
+            throw new DeviceIntegrityException(INVALID_REQUEST, "public_key_jwk must be an EC P-256 key");
         }
         if (jwk.isPrivate()) {
-            throw new DeviceAttestationException(INVALID_REQUEST, "public_key_jwk must not contain private key material");
+            throw new DeviceIntegrityException(INVALID_REQUEST, "public_key_jwk must not contain private key material");
         }
         return ecKey.toPublicJWK();
     }
@@ -114,7 +114,7 @@ public class DeviceRegistrationService {
         try {
             return key.computeThumbprint().toString();
         } catch (Exception e) {
-            throw new DeviceAttestationException(ATTESTATION_FAILED, "Unable to compute the key thumbprint");
+            throw new DeviceIntegrityException(ATTESTATION_FAILED, "Unable to compute the key thumbprint");
         }
     }
 }

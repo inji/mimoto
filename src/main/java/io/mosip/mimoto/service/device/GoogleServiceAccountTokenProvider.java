@@ -9,7 +9,7 @@ import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
-import io.mosip.mimoto.config.device.DeviceAttestationProperties;
+import io.mosip.mimoto.config.device.DeviceIntegrityProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,7 +47,7 @@ public class GoogleServiceAccountTokenProvider {
     private static final long REFRESH_MARGIN_SECONDS = 60;
 
     private final RestTemplate restTemplate;
-    private final DeviceAttestationProperties properties;
+    private final DeviceIntegrityProperties properties;
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
@@ -57,12 +57,12 @@ public class GoogleServiceAccountTokenProvider {
 
     @Autowired
     public GoogleServiceAccountTokenProvider(@Qualifier("playIntegrityRestTemplate") RestTemplate restTemplate,
-                                             DeviceAttestationProperties properties,
+                                             DeviceIntegrityProperties properties,
                                              ObjectMapper objectMapper) {
         this(restTemplate, properties, objectMapper, Clock.systemUTC());
     }
 
-    GoogleServiceAccountTokenProvider(RestTemplate restTemplate, DeviceAttestationProperties properties,
+    GoogleServiceAccountTokenProvider(RestTemplate restTemplate, DeviceIntegrityProperties properties,
                                       ObjectMapper objectMapper, Clock clock) {
         this.restTemplate = restTemplate;
         this.properties = properties;
@@ -123,7 +123,7 @@ public class GoogleServiceAccountTokenProvider {
 
     private ServiceAccount loadServiceAccount(String keyPath) {
         if (StringUtils.isBlank(keyPath)) {
-            throw new IllegalStateException("wallet.device-attestation.google.service-account-key-path is not set");
+            throw new IllegalStateException("wallet.device-integrity.google.service-account-key-path is not set");
         }
         try {
             KeyFile keyFile = objectMapper.readValue(Files.readString(Path.of(keyPath)), KeyFile.class);

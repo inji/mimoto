@@ -1,9 +1,9 @@
 package io.mosip.mimoto.security.device;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import io.mosip.mimoto.config.device.DeviceAttestationProperties;
-import io.mosip.mimoto.config.device.DeviceAttestationProperties.Mode;
-import io.mosip.mimoto.exception.DeviceAttestationException;
+import io.mosip.mimoto.config.device.DeviceIntegrityProperties;
+import io.mosip.mimoto.config.device.DeviceIntegrityProperties.Mode;
+import io.mosip.mimoto.exception.DeviceIntegrityException;
 import io.mosip.mimoto.exception.ErrorConstants;
 import io.mosip.mimoto.service.device.DeviceProofVerifier;
 import org.junit.Before;
@@ -47,7 +47,7 @@ public class DeviceProofFilterTest {
     }
 
     private MockMvc mvc(Mode mode) {
-        DeviceAttestationProperties properties = new DeviceAttestationProperties();
+        DeviceIntegrityProperties properties = new DeviceIntegrityProperties();
         properties.setMode(mode);
         return MockMvcBuilders.standaloneSetup(new EchoTokenController())
                 .addFilters(new DeviceProofFilter(verifier, properties, meters))
@@ -56,7 +56,7 @@ public class DeviceProofFilterTest {
 
     private void proofRejected() {
         when(verifier.verify(any(), anyString(), anyString(), any()))
-                .thenThrow(new DeviceAttestationException(ErrorConstants.DEVICE_NOT_REGISTERED, "unknown kid"));
+                .thenThrow(new DeviceIntegrityException(ErrorConstants.DEVICE_NOT_REGISTERED, "unknown kid"));
     }
 
     private double count(String mode, String outcome) {

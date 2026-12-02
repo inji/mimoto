@@ -14,7 +14,7 @@ import org.springframework.web.client.RestTemplate;
 import java.time.Duration;
 
 @Configuration
-public class DeviceAttestationConfig {
+public class DeviceIntegrityConfig {
 
     /**
      * Client for Google's OAuth token endpoint and the Play Integrity API, with explicit timeouts
@@ -35,7 +35,7 @@ public class DeviceAttestationConfig {
      */
     @Bean
     public FilterRegistrationBean<DeviceProofFilter> deviceProofFilter(DeviceProofVerifier verifier,
-                                                                       DeviceAttestationProperties properties,
+                                                                       DeviceIntegrityProperties properties,
                                                                        ObjectProvider<MeterRegistry> meterRegistry) {
         FilterRegistrationBean<DeviceProofFilter> registration =
                 new FilterRegistrationBean<>(new DeviceProofFilter(verifier, properties, meterRegistry.getIfAvailable()));

@@ -1,8 +1,8 @@
 package io.mosip.mimoto.service.device;
 
-import io.mosip.mimoto.config.device.DeviceAttestationProperties;
-import io.mosip.mimoto.config.device.DeviceAttestationProperties.Ios.Environment;
-import io.mosip.mimoto.exception.DeviceAttestationException;
+import io.mosip.mimoto.config.device.DeviceIntegrityProperties;
+import io.mosip.mimoto.config.device.DeviceIntegrityProperties.Ios.Environment;
+import io.mosip.mimoto.exception.DeviceIntegrityException;
 import io.mosip.mimoto.model.DevicePlatform;
 import org.junit.Before;
 import org.junit.Test;
@@ -38,17 +38,17 @@ public class AppleAppAttestVerifierTest {
     private static final String KEY_ID = "YmbJO4x5nEHUvncp9zdWuVZjNBEMgJn3cdSToAXQe3M=";
     private static final Instant ATTESTED_AT = Instant.parse("2021-01-23T12:13:33.335Z");
 
-    private DeviceAttestationProperties properties;
+    private DeviceIntegrityProperties properties;
     private String attestation;
 
     @Before
     public void setUp() throws IOException {
-        properties = new DeviceAttestationProperties();
+        properties = new DeviceIntegrityProperties();
         properties.getIos().setTeamId(TEAM_ID);
         properties.getIos().setBundleId(BUNDLE_ID);
         properties.getIos().setEnvironment(Environment.DEVELOPMENT);
         try (InputStream in = getClass().getClassLoader()
-                .getResourceAsStream("device-attestation/app-attest-sample-ios-14.4.b64")) {
+                .getResourceAsStream("device-integrity/app-attest-sample-ios-14.4.b64")) {
             assertNotNull(in, "sample attestation resource is missing");
             attestation = new String(in.readAllBytes(), StandardCharsets.US_ASCII).trim();
         }
@@ -63,7 +63,7 @@ public class AppleAppAttestVerifierTest {
     }
 
     private static void assertRejected(String expectedMessagePart, Runnable call) {
-        DeviceAttestationException e = assertThrows(DeviceAttestationException.class, call::run);
+        DeviceIntegrityException e = assertThrows(DeviceIntegrityException.class, call::run);
         assertTrue(e.getMessage().contains(expectedMessagePart),
                 () -> "expected '" + expectedMessagePart + "' in: " + e.getMessage());
     }
