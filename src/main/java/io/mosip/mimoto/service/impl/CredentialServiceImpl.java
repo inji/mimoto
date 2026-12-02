@@ -189,7 +189,7 @@ public class CredentialServiceImpl implements CredentialService {
         } catch (CredentialStatusException e) {
             log.info("Status list unavailable during download; storing credential without statusChecks for issuerId: {}, credentialConfigurationId: {}, detail: {}",
                     issuerId, credentialConfigurationId, e.getMessage());
-            verificationResult = new CredentialVerificationResult(List.of(), e.isExpired());
+            verificationResult = new CredentialVerificationResult(List.of(), e.isExpired(), false);
         }
 
         String encryptedCredentialData = processAndEncryptCredential(vcCredentialResponse, base64Key, issuerId, credentialConfigurationId);
@@ -302,7 +302,7 @@ public class CredentialServiceImpl implements CredentialService {
         verifiableCredential.setCredential(encryptedCredential);
         verifiableCredential.setCredentialMetadata(credentialMetadata);
         verifiableCredential.setStatusChecks(statusChecks == null || statusChecks.isEmpty() ? null : statusChecks);
-        verifiableCredential.setStatusLastCheckedAt(Instant.now());
+        verifiableCredential.setStatusLastCheckedAt(verificationResult.isStatusChecked() ? Instant.now() : null);
         verifiableCredential.setExpired(verificationResult.isExpired());
 
         try {

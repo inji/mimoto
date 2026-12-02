@@ -627,6 +627,42 @@ public class CredentialServiceTest {
     }
 
     @Test
+    public void should_storeCredentialWithoutLastCheckedAt_when_statusListUnavailable() throws Exception {
+        TokenResponseDTO tokenResponse = getTokenResponseDTO();
+        String credentialConfigurationId = "CredentialType1";
+        String localIssuerId = "issuer1";
+        String base64Key = "testKey123";
+
+        IssuerConfig localIssuerConfig = mock(IssuerConfig.class);
+        CredentialIssuerWellKnownResponse mockWellKnownResponse = new CredentialIssuerWellKnownResponse();
+        mockWellKnownResponse.setCredentialEndPoint("https://example.com/credential");
+        mockWellKnownResponse.setVersion(VCSpecificationVersion.DRAFT_13);
+        when(localIssuerConfig.getIssuerDTO()).thenReturn(getIssuerConfigDTO(localIssuerId));
+        when(localIssuerConfig.getWellKnownResponse()).thenReturn(mockWellKnownResponse);
+        when(issuersService.getIssuerConfig(localIssuerId, credentialConfigurationId)).thenReturn(localIssuerConfig);
+        when(vcDownloadHandlerFactory.getHandler(VCSpecificationVersion.DRAFT_13)).thenReturn(vcDownloadHandler);
+        when(vcDownloadHandler.downloadCredential(any(), any(), any(), any(), any(), any(), eq(true), any()))
+                .thenReturn(getVCCredentialResponseDTO(credentialConfigurationId));
+        when(credentialVerifierService.verify(any(VCCredentialResponse.class)))
+                .thenThrow(new CredentialStatusException(CREDENTIAL_STATUS_UNAVAILABLE, true));
+        when(objectMapper.writeValueAsString(any())).thenReturn("{\"credential\":\"data\"}");
+        when(dataProtectionService.encryptCredential(any(), eq(base64Key))).thenReturn("encrypted-credential");
+        when(walletCredentialsRepository.save(any(VerifiableCredential.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        VerifiableCredentialResponseDTO result = downloadAndStore(
+                tokenResponse, credentialConfigurationId, "wallet123", base64Key, localIssuerId, "en");
+
+        ArgumentCaptor<VerifiableCredential> saved = ArgumentCaptor.forClass(VerifiableCredential.class);
+        verify(walletCredentialsRepository).save(saved.capture());
+        assertNull(saved.getValue().getStatusChecks());
+        assertNull(saved.getValue().getStatusLastCheckedAt());
+        assertEquals(Boolean.TRUE, saved.getValue().getExpired());
+        assertEquals(List.of(), result.getStatusChecks());
+        assertNull(result.getLastCheckedAt());
+        assertEquals(Boolean.TRUE, result.getExpired());
+    }
+
+    @Test
     public void should_storeRevokedCredential_when_statusIsInvalid() throws Exception {
         TokenResponseDTO tokenResponse = getTokenResponseDTO();
         String credentialConfigurationId = "CredentialType1";

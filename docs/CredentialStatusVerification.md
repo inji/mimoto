@@ -182,7 +182,7 @@ On `verifiable_credentials`:
 | Column | Content |
 |---|---|
 | `status_checks` | JSON list of `{purpose, valid}`. Empty map stored as null. APIs return `[]` when the column is null. |
-| `status_last_checked_at` | Set on every successful verify (including empty map). `NULL` on credentials that have never been checked (including pre-migration rows). |
+| `status_last_checked_at` | Set on every successful verify (including empty map / no status pointer). `NULL` when status list check failed, or when the credential has never been checked (including pre-migration rows). |
 | `is_expired` | From the verifier result. |
 
 ### APIs
