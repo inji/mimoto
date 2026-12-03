@@ -7,22 +7,17 @@ import io.mosip.mimoto.exception.ApiNotAccessibleException;
 import io.mosip.mimoto.service.VerifierService;
 import io.mosip.openID4VP.OpenID4VP;
 import io.mosip.mimoto.util.AuthorizationRequestHelper;
+import io.mosip.mimoto.util.OpenID4VPWalletConfigBuilder;
 import io.mosip.openID4VP.authorizationRequest.AuthorizationPresentationExchangeRequest;
 import io.mosip.openID4VP.authorizationRequest.AuthorizationRequest;
-import io.mosip.openID4VP.authorizationRequest.LdpVpFormatSupported;
-import io.mosip.openID4VP.authorizationRequest.MsoMdocVpFormatSupported;
-import io.mosip.openID4VP.authorizationRequest.SdJwtVpFormatSupported;
-import io.mosip.openID4VP.authorizationRequest.VPFormatSupported;
 import io.mosip.openID4VP.authorizationRequest.Verifier;
-import io.mosip.openID4VP.authorizationRequest.WalletConfig;
 import io.mosip.openID4VP.authorizationRequest.presentationDefinition.PresentationDefinition;
 import io.mosip.openID4VP.common.OpenID4VPErrorCodes;
-import io.mosip.openID4VP.constants.ProofType;
-import io.mosip.openID4VP.constants.VPFormatType;
 import io.mosip.openID4VP.dcql.query.DCQLQuery;
 import io.mosip.openID4VP.exceptions.OpenID4VPExceptions;
 import io.mosip.openID4VP.verifier.VerifierResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -31,49 +26,23 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-import static io.mosip.openID4VP.authorizationRequest.WalletConfigDefaultsKt.getDefaultClientIdPrefixesSupported;
-import static io.mosip.openID4VP.authorizationRequest.WalletConfigDefaultsKt.getDefaultEncryptionAlgorithmSupported;
-import static io.mosip.openID4VP.authorizationRequest.WalletConfigDefaultsKt.getDefaultEncryptionMethodSupported;
-import static io.mosip.openID4VP.authorizationRequest.WalletConfigDefaultsKt.getDefaultResponseTypeSupported;
-import static io.mosip.openID4VP.authorizationRequest.WalletConfigDefaultsKt.getDefaultSignatureAlgorithmSupported;
-
 @Service
 @Slf4j
 public class OpenID4VPService {
 
-    private static final String ES256 = "ES256";
-    private static final String ED_DSA = "EdDSA";
-
     private final VerifierService verifierService;
 
-    public OpenID4VPService(VerifierService verifierService) {
+    // mosip.inji.* properties (shared with mobile/web), e.g. openid4vpWalletConfig and openid4vpVerifierTrustAnchors
+    private final Map<String, String> injiConfig;
+
+    public OpenID4VPService(VerifierService verifierService, @Qualifier("injiConfig") Map<String, String> injiConfig) {
         this.verifierService = verifierService;
+        this.injiConfig = injiConfig;
     }
 
     public OpenID4VP create(String presentationId, List<Verifier> trustedVerifiers, boolean validateTrustedVerifier) {
-        return new OpenID4VP(presentationId, buildWalletConfig(trustedVerifiers, validateTrustedVerifier));
-    }
-
-    private WalletConfig buildWalletConfig(List<Verifier> trustedVerifiers, boolean validateTrustedVerifier) {
-        Map<VPFormatType, VPFormatSupported> vpFormatsSupported = Map.of(
-                VPFormatType.LDP_VC, new LdpVpFormatSupported(List.of(ProofType.Ed25519Signature2020), null),
-                VPFormatType.VC_SD_JWT, new SdJwtVpFormatSupported(List.of(ES256, ED_DSA), List.of(ES256, ED_DSA)),
-                VPFormatType.DC_SD_JWT, new SdJwtVpFormatSupported(List.of(ES256, ED_DSA), List.of(ES256, ED_DSA)),
-                VPFormatType.MSO_MDOC, new MsoMdocVpFormatSupported(List.of(-7), List.of(-7))
-        );
-
-        WalletConfig defaultConfig = new WalletConfig();
-        return new WalletConfig(
-                vpFormatsSupported,
-                getDefaultClientIdPrefixesSupported(),
-                getDefaultSignatureAlgorithmSupported(),
-                getDefaultEncryptionAlgorithmSupported(),
-                getDefaultEncryptionMethodSupported(),
-                getDefaultResponseTypeSupported(),
-                defaultConfig.isPresentationDefinitionUriSupported(),
-                trustedVerifiers != null ? trustedVerifiers : List.of(),
-                validateTrustedVerifier
-        );
+        return new OpenID4VP(presentationId,
+                OpenID4VPWalletConfigBuilder.build(injiConfig, trustedVerifiers, validateTrustedVerifier));
     }
 
     /**

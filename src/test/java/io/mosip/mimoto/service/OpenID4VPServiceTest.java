@@ -11,6 +11,9 @@ import io.mosip.openID4VP.OpenID4VP;
 import io.mosip.openID4VP.authorizationRequest.AuthorizationPresentationExchangeRequest;
 import io.mosip.openID4VP.authorizationRequest.AuthorizationDcqlRequest;
 import io.mosip.openID4VP.authorizationRequest.AuthorizationRequest;
+import io.mosip.openID4VP.authorizationRequest.WalletConfig;
+import io.mosip.openID4VP.constants.ClientIdPrefix;
+import io.mosip.openID4VP.constants.SignatureAlgorithm;
 import io.mosip.openID4VP.authorizationRequest.presentationDefinition.PresentationDefinition;
 import io.mosip.openID4VP.dcql.query.DCQLQuery;
 import io.mosip.openID4VP.common.OpenID4VPErrorCodes;
@@ -27,6 +30,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
@@ -85,6 +89,22 @@ public class OpenID4VPServiceTest {
 
         assertNotNull(openID4VP);
         assertEquals("io.mosip.openID4VP.OpenID4VP", openID4VP.getClass().getName());
+    }
+
+    @Test
+    public void should_buildWalletConfigFromInjiConfig_when_injiConfigIsProvided() {
+        OpenID4VPService service = new OpenID4VPService(verifierService, Map.of(
+                "openid4vpWalletConfig", "{\"client_id_prefixes_supported\":[\"x509_hash\"],"
+                        + "\"request_object_signing_alg_values_supported\":[\"ES256\"]}",
+                "openid4vpVerifierTrustAnchors", "[\"root-ca-1\",\"root-ca-2\"]"));
+
+        OpenID4VP openID4VP = service.create("presentation-123", List.of(), true);
+
+        WalletConfig walletConfig = (WalletConfig) ReflectionTestUtils.getField(openID4VP, "walletConfig");
+        assertNotNull(walletConfig);
+        assertEquals(List.of(ClientIdPrefix.X509_HASH), walletConfig.getClientIdPrefixesSupported());
+        assertEquals(List.of(SignatureAlgorithm.ES256), walletConfig.getRequestObjectSigningAlgValuesSupported());
+        assertEquals(List.of("root-ca-1", "root-ca-2"), walletConfig.getVerifierTrustAnchors());
     }
 
     @Test
