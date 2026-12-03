@@ -154,7 +154,14 @@ Settings use the `wallet.device-integrity.*` prefix, not `mosip.inji.*`, because
 1. In Play Console, link the app to a Google Cloud project (App integrity > Play Integrity API) and note the project number for the wallet build.
 2. In that Cloud project, create a service account, give mimoto its key file through a secret, and set `google.service-account-key-path`. Never commit the key.
 3. Set `android.package-name` and `android.cert-sha256-digests`.
-4. Rate-limit `/device/nonce` and `/device/register` at the ingress. Each registration calls Google, and classic requests are limited to 10,000 per app per day by default.
+4. Rate-limit `/device/nonce` and `/device/register` per client IP at the ingress. Each registration calls Google, and classic requests are limited to 10,000 per app per day by default. For example, with ingress-nginx, on an Ingress that serves only the `/v1/mimoto/device` paths:
+
+   ```yaml
+   metadata:
+     annotations:
+       nginx.ingress.kubernetes.io/limit-rpm: "30"
+       nginx.ingress.kubernetes.io/limit-burst-multiplier: "2"
+   ```
 5. For iOS, enable the App Attest capability on the App ID, set `ios.team-id`, `ios.bundle-id` and `ios.environment`, and widen `ios.allowed-validation-categories` (e.g. `2,3,4`) while testing. App Attest needs no Apple API credentials and makes no server-side calls; only the device calls Apple, once per install. Apple recommends staying under about 100 `attestKey` calls per second across all installs, so ramp up gradually.
 6. Roll out with `mode=monitor`, watch the `mimoto.device.proof` metric (tags `mode`, `outcome`), then switch to `enforce` once wallet builds that send proofs are adopted.
 
