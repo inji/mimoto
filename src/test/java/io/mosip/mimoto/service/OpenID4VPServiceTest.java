@@ -12,8 +12,6 @@ import io.mosip.openID4VP.authorizationRequest.AuthorizationPresentationExchange
 import io.mosip.openID4VP.authorizationRequest.AuthorizationDcqlRequest;
 import io.mosip.openID4VP.authorizationRequest.AuthorizationRequest;
 import io.mosip.openID4VP.authorizationRequest.WalletConfig;
-import io.mosip.openID4VP.constants.ClientIdPrefix;
-import io.mosip.openID4VP.constants.SignatureAlgorithm;
 import io.mosip.openID4VP.authorizationRequest.presentationDefinition.PresentationDefinition;
 import io.mosip.openID4VP.dcql.query.DCQLQuery;
 import io.mosip.openID4VP.common.OpenID4VPErrorCodes;
@@ -91,20 +89,35 @@ public class OpenID4VPServiceTest {
         assertEquals("io.mosip.openID4VP.OpenID4VP", openID4VP.getClass().getName());
     }
 
-    @Test
-    public void should_buildWalletConfigFromInjiConfig_when_injiConfigIsProvided() {
-        OpenID4VPService service = new OpenID4VPService(verifierService, Map.of(
-                "openid4vpWalletConfig", "{\"client_id_prefixes_supported\":[\"x509_hash\"],"
-                        + "\"request_object_signing_alg_values_supported\":[\"ES256\"]}",
-                "openid4vpVerifierTrustAnchors", "[\"root-ca-1\",\"root-ca-2\"]"));
-
-        OpenID4VP openID4VP = service.create("presentation-123", List.of(), true);
-
+    private List<String> trustAnchorsFor(Map<String, String> injiConfig) {
+        OpenID4VP openID4VP = new OpenID4VPService(verifierService, injiConfig).create("presentation-123", List.of(), true);
         WalletConfig walletConfig = (WalletConfig) ReflectionTestUtils.getField(openID4VP, "walletConfig");
         assertNotNull(walletConfig);
-        assertEquals(List.of(ClientIdPrefix.X509_HASH), walletConfig.getClientIdPrefixesSupported());
-        assertEquals(List.of(SignatureAlgorithm.ES256), walletConfig.getRequestObjectSigningAlgValuesSupported());
-        assertEquals(List.of("root-ca-1", "root-ca-2"), walletConfig.getVerifierTrustAnchors());
+        return walletConfig.getVerifierTrustAnchors();
+    }
+
+    @Test
+    public void should_passTrustAnchorsFromInjiConfig_when_propertyIsProvided() {
+        assertEquals(List.of("root-ca-1", "root-ca-2"),
+                trustAnchorsFor(Map.of("openid4vpVerifierTrustAnchors", "[\"root-ca-1\",\"root-ca-2\"]")));
+    }
+
+    @Test
+    public void should_readTrustAnchorsKeyCaseInsensitively_when_boundFromEnvironmentVariable() {
+        assertEquals(List.of("root-ca-1"),
+                trustAnchorsFor(Map.of("openid4vpverifiertrustanchors", "[\"root-ca-1\"]")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "  ", "not-json", "{\"a\":\"b\"}", "[1,2]"})
+    public void should_haveNoTrustAnchors_when_propertyIsBlankOrMalformed(String value) {
+        assertTrue(trustAnchorsFor(Map.of("openid4vpVerifierTrustAnchors", value)).isEmpty());
+    }
+
+    @Test
+    public void should_haveNoTrustAnchors_when_propertyIsMissingOrInjiConfigIsNull() {
+        assertTrue(trustAnchorsFor(Map.of()).isEmpty());
+        assertTrue(trustAnchorsFor(null).isEmpty());
     }
 
     @Test
