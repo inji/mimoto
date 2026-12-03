@@ -1,6 +1,7 @@
 package io.mosip.mimoto.repository;
 
 import io.mosip.mimoto.model.DeviceRegistration;
+import io.mosip.mimoto.model.DeviceRegistrationStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -24,4 +25,15 @@ public interface DeviceRegistrationRepository extends JpaRepository<DeviceRegist
     @Query("UPDATE DeviceRegistration d SET d.lastSeenAt = :now WHERE d.jwkThumbprint = :thumbprint " +
             "AND (d.lastSeenAt IS NULL OR d.lastSeenAt < :threshold)")
     int touchLastSeen(@Param("thumbprint") String thumbprint, @Param("now") Instant now, @Param("threshold") Instant threshold);
+
+    /**
+     * Deletes registrations with the given status that have not been seen (or, if never seen, created) since the cutoff.
+     *
+     * @return number of rows deleted
+     */
+    @Modifying
+    @Transactional
+    @Query("DELETE FROM DeviceRegistration d WHERE d.status = :status " +
+            "AND COALESCE(d.lastSeenAt, d.createdAt) < :cutoff")
+    int deleteUnusedSince(@Param("status") DeviceRegistrationStatus status, @Param("cutoff") Instant cutoff);
 }

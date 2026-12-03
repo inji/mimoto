@@ -131,6 +131,8 @@ Settings use the `wallet.device-integrity.*` prefix, not `mosip.inji.*`, because
 | `nonce-ttl-seconds` | `120` | Nonce lifetime, for registration and proofs |
 | `proof-max-age-seconds` | `60` | Maximum device proof age |
 | `single-instance` | `false` | Allows the in-memory nonce bucket when Redis is not the cache. Only for a single mimoto instance |
+| `cleanup.cron` | `0 30 3 * * *` | When the cleanup of unused registrations runs (Spring cron expression) |
+| `cleanup.unused-days` | `180` | Active registrations not seen for this many days are deleted; `0` turns the cleanup off |
 | `android.package-name` | | Wallet application id |
 | `android.cert-sha256-digests` | | App signing key SHA-256 from Play Console > App signing, as colon-separated hex or web-safe base64 |
 | `android.allow-unrecognized-app` | `false` | Showcase only: accept `UNRECOGNIZED_VERSION` with a warning; nonce, package, certificate, freshness and device checks remain enforced. Keep false in production. |
@@ -152,6 +154,16 @@ Settings use the `wallet.device-integrity.*` prefix, not `mosip.inji.*`, because
 | `mimoto.device.proof` (counter) | `mode`, `outcome` (`valid` or the error code) | Share of get-token calls with a valid proof, to decide when to move from `monitor` to `enforce` |
 | `mimoto.device.registration` (counter) | `platform` (`android`, `ios`, `unknown`), `outcome` (`registered`, the error code, or `error`) | Registration health per platform; a rise in `attestation_failed` usually means a configuration or release problem. Android registrations count against the Play Integrity daily quota |
 | `mimoto.device.play_integrity.decode` (timer) | `outcome` (`ok`, `rejected`, `unavailable`) | Latency and availability of Google's decode API |
+
+**Cleanup.** Every reinstall registers a new key and leaves the old row unused. A scheduled job (`cleanup.cron`, daily at 03:30 by default) deletes `ACTIVE` rows whose `last_seen_at`, or `created_at` if the device was never seen, is older than `cleanup.unused-days`. `REVOKED` rows are kept, so a revoked key cannot register again after a cleanup. The job runs on every instance; the delete is idempotent.
+
+**Revoking a device.** A revoked key is rejected on get-token (`401 device_revoked`) and cannot register again (`403 device_revoked`). Find the key's thumbprint: it is the `kid` in the device's proofs and the `jwk_thumbprint` column, and mimoto logs it when the device registers (`Registered ANDROID device key <kid>`). Then run against the mimoto database:
+
+```sql
+UPDATE device_registration SET status = 'REVOKED', updated_at = now() WHERE jwk_thumbprint = '<kid>';
+```
+
+To undo it, set `status = 'ACTIVE'` the same way.
 
 **Startup check.** With `mode` set to `monitor` or `enforce`, mimoto does not start unless at least one platform is fully configured (Android: `android.package-name`, `android.cert-sha256-digests` and a readable `google.service-account-key-path`; iOS: `ios.team-id` and `ios.bundle-id`), no platform is configured only in part, and nonces are in Redis or `single-instance` is `true`. The error names the missing settings.
 
@@ -180,4 +192,3 @@ Settings use the `wallet.device-integrity.*` prefix, not `mosip.inji.*`, because
 - **iOS devices without App Attest** (simulator, some older devices) cannot register, so `enforce` blocks them.
 - **iOS fraud metric.** The attestation receipt is stored but not yet exchanged with Apple for the risk metric.
 - **Builds outside Play.** Only Play-distributed builds are `PLAY_RECOGNIZED`, so testing needs a Play testing track.
-- **Orphaned rows.** Reinstalls leave unused rows; a cleanup by `last_seen_at` is planned.

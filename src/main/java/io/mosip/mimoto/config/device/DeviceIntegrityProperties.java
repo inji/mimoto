@@ -35,6 +35,8 @@ public class DeviceIntegrityProperties {
 
     private Google google = new Google();
 
+    private Cleanup cleanup = new Cleanup();
+
     public enum Mode {
         OFF, MONITOR, ENFORCE
     }
@@ -74,6 +76,15 @@ public class DeviceIntegrityProperties {
         public enum Environment {
             DEVELOPMENT, PRODUCTION
         }
+    }
+
+    @Getter
+    @Setter
+    public static class Cleanup {
+        /** When the cleanup of unused registrations runs (Spring cron expression). */
+        private String cron = "0 30 3 * * *";
+        /** Active registrations not seen for this many days are deleted; 0 turns the cleanup off. */
+        private int unusedDays = 180;
     }
 
     @Getter
