@@ -28,6 +28,35 @@ AddIdentity:
   "status":"ACTIVATED"
 }'
 
+   Mimoto_AddIdentity_MockSdJwt_smoke_Pos:
+      endPoint: /v1/mock-identity-system/identity
+      description: Create a mock identity for the guest dc+sd-jwt credential download flow
+      uniqueIdentifier: TC_Mimoto_AddIdentity_MockSdJwt_01
+      role: resident
+      restMethod: post
+      inputTemplate: mimoto/AddIdentity/addMockIdentity
+      outputTemplate: mimoto/AddIdentity/addIdentityResult
+      input: '{
+  "requestTime": "$TIMESTAMP$",
+  "individualId": "$MOCKINDIVIDUALID$",
+  "pin": "111111",
+  "fullName": "Mock SD JWT User",
+  "givenName": "Mock",
+  "familyName": "User",
+  "gender": "Male",
+  "dateOfBirth": "1992/04/15",
+  "streetAddress": "MG Road",
+  "locality": "Bengaluru",
+  "region": "Karnataka",
+  "postalCode": "560001",
+  "country": "India",
+  "email": "$EMAILVALUE$",
+  "phone": "$PHONENUMBERFORIDENTITY$"
+}'
+      output: '{
+  "status": "mock identity data created successfully"
+}'
+
    Mimoto_AddIdentity_Binding_smoke_Pos:
       endPoint: /idrepository/v1/identity/
       description: Validate that a new identity is successfully created using all valid parameters for Binding API workflows
