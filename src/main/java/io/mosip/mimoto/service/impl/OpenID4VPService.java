@@ -1,5 +1,9 @@
 package io.mosip.mimoto.service.impl;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.mosip.mimoto.dto.ErrorDTO;
 import io.mosip.mimoto.dto.openid.VerifierDTO;
 import io.mosip.mimoto.dto.resident.VerifiablePresentationSessionData;
@@ -23,13 +27,16 @@ import io.mosip.openID4VP.dcql.query.DCQLQuery;
 import io.mosip.openID4VP.exceptions.OpenID4VPExceptions;
 import io.mosip.openID4VP.verifier.VerifierResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 import static io.mosip.openID4VP.authorizationRequest.WalletConfigDefaultsKt.getDefaultClientIdPrefixesSupported;
 import static io.mosip.openID4VP.authorizationRequest.WalletConfigDefaultsKt.getDefaultEncryptionAlgorithmSupported;
@@ -44,10 +51,19 @@ public class OpenID4VPService {
     private static final String ES256 = "ES256";
     private static final String ED_DSA = "EdDSA";
 
+    private static final String VERIFIER_TRUST_ANCHORS_KEY = "openid4vpVerifierTrustAnchors";
+    // Reject content after the JSON value (e.g. two arrays), so a malformed property is not partially trusted
+    private static final ObjectMapper OBJECT_MAPPER =
+            new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+
     private final VerifierService verifierService;
 
-    public OpenID4VPService(VerifierService verifierService) {
+    // mosip.inji.* properties shared with mobile, e.g. openid4vpVerifierTrustAnchors
+    private final Map<String, String> injiConfig;
+
+    public OpenID4VPService(VerifierService verifierService, @Qualifier("injiConfig") Map<String, String> injiConfig) {
         this.verifierService = verifierService;
+        this.injiConfig = injiConfig;
     }
 
     public OpenID4VP create(String presentationId, List<Verifier> trustedVerifiers, boolean validateTrustedVerifier) {
@@ -72,8 +88,45 @@ public class OpenID4VPService {
                 getDefaultResponseTypeSupported(),
                 defaultConfig.isPresentationDefinitionUriSupported(),
                 trustedVerifiers != null ? trustedVerifiers : List.of(),
-                validateTrustedVerifier
+                validateTrustedVerifier,
+                getVerifierTrustAnchors()
         );
+    }
+
+    /**
+     * Reads {@code mosip.inji.openid4vpVerifierTrustAnchors}: a JSON array of base64 DER root CA certificates used
+     * to validate the x5c chain of x509_hash verifiers. A missing or malformed value means no trust anchors.
+     */
+    private List<String> getVerifierTrustAnchors() {
+        if (injiConfig == null) {
+            return List.of();
+        }
+        // Case-insensitive: environment variables bind lower-cased keys
+        Map<String, String> config = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        config.putAll(injiConfig);
+        String json = config.get(VERIFIER_TRUST_ANCHORS_KEY);
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        try {
+            JsonNode node = OBJECT_MAPPER.readTree(json);
+            if (!node.isArray()) {
+                log.warn("{} must be a JSON array of strings; ignoring it", VERIFIER_TRUST_ANCHORS_KEY);
+                return List.of();
+            }
+            List<String> anchors = new ArrayList<>();
+            for (JsonNode element : node) {
+                if (!element.isTextual()) {
+                    log.warn("{} must contain only strings; ignoring it", VERIFIER_TRUST_ANCHORS_KEY);
+                    return List.of();
+                }
+                anchors.add(element.asText());
+            }
+            return anchors;
+        } catch (JsonProcessingException e) {
+            log.warn("Could not parse {} as JSON, ignoring it: {}", VERIFIER_TRUST_ANCHORS_KEY, e.getMessage());
+            return List.of();
+        }
     }
 
     /**
