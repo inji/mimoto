@@ -109,7 +109,8 @@ public class OpenID4VPServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "  ", "not-json", "{\"a\":\"b\"}", "[1,2]"})
+    @ValueSource(strings = {"", "  ", "not-json", "{\"a\":\"b\"}", "[1,2]",
+            "[\"root-ca-1\"] [\"root-ca-2\"]", "[\"root-ca-1\"] garbage"})
     public void should_haveNoTrustAnchors_when_propertyIsBlankOrMalformed(String value) {
         assertTrue(trustAnchorsFor(Map.of("openid4vpVerifierTrustAnchors", value)).isEmpty());
     }

@@ -1,6 +1,7 @@
 package io.mosip.mimoto.service.impl;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.mosip.mimoto.dto.ErrorDTO;
@@ -51,7 +52,9 @@ public class OpenID4VPService {
     private static final String ED_DSA = "EdDSA";
 
     private static final String VERIFIER_TRUST_ANCHORS_KEY = "openid4vpVerifierTrustAnchors";
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    // Reject content after the JSON value (e.g. two arrays), so a malformed property is not partially trusted
+    private static final ObjectMapper OBJECT_MAPPER =
+            new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
     private final VerifierService verifierService;
 
