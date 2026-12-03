@@ -1,5 +1,6 @@
 package io.mosip.mimoto.service.device;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.mosip.mimoto.config.device.DeviceIntegrityProperties;
 import io.mosip.mimoto.dto.device.PlayIntegrityDecodeResponse;
 import io.mosip.mimoto.dto.device.PlayIntegrityDecodeResponse.AppIntegrity;
@@ -212,6 +213,24 @@ public class PlayIntegrityVerifierTest {
 
         assertEquals("attestation_failed",
                 assertThrows(DeviceIntegrityException.class, () -> verifier.verify("token", NONCE)).getErrorCode());
+    }
+
+    @Test
+    public void should_timeTheGoogleDecodeCallByOutcome_when_meterRegistryIsAvailable() {
+        SimpleMeterRegistry meters = new SimpleMeterRegistry();
+        GoogleServiceAccountTokenProvider tokenProvider = mock(GoogleServiceAccountTokenProvider.class);
+        when(tokenProvider.getAccessToken(PlayIntegrityVerifier.SCOPE)).thenReturn("google-access-token");
+        PlayIntegrityVerifier timedVerifier = new PlayIntegrityVerifier(restTemplate, tokenProvider, properties,
+                Clock.fixed(NOW, ZoneOffset.UTC), meters);
+        googleReturns(genuine());
+        timedVerifier.verify("token", NONCE);
+        when(restTemplate.postForObject(anyString(), any(), any(Class.class), anyString()))
+                .thenThrow(new HttpClientErrorException(HttpStatus.BAD_REQUEST));
+
+        assertThrows(DeviceIntegrityException.class, () -> timedVerifier.verify("token", NONCE));
+
+        assertEquals(1, meters.find(PlayIntegrityVerifier.DECODE_METRIC).tag("outcome", "ok").timer().count());
+        assertEquals(1, meters.find(PlayIntegrityVerifier.DECODE_METRIC).tag("outcome", "rejected").timer().count());
     }
 
     @Test

@@ -1,5 +1,7 @@
 package io.mosip.mimoto.service.device;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import io.mosip.mimoto.config.device.DeviceIntegrityProperties;
 import io.mosip.mimoto.dto.device.PlayIntegrityDecodeResponse;
 import io.mosip.mimoto.dto.device.PlayIntegrityDecodeResponse.AppIntegrity;
@@ -10,6 +12,7 @@ import io.mosip.mimoto.exception.DeviceIntegrityException;
 import io.mosip.mimoto.model.DevicePlatform;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpEntity;
@@ -32,6 +35,7 @@ import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import static io.mosip.mimoto.exception.ErrorConstants.ATTESTATION_FAILED;
@@ -47,6 +51,7 @@ public class PlayIntegrityVerifier implements PlatformAttestationVerifier {
     static final String SCOPE = "https://www.googleapis.com/auth/playintegrity";
     static final String DECODE_URL = "https://playintegrity.googleapis.com/v1/{packageName}:decodeIntegrityToken";
     static final String PLAY_RECOGNIZED = "PLAY_RECOGNIZED";
+    static final String DECODE_METRIC = "mimoto.device.play_integrity.decode";
     // Tolerated device clock drift for tokens that appear to come from the future
     private static final Duration FUTURE_SKEW = Duration.ofSeconds(60);
 
@@ -54,20 +59,28 @@ public class PlayIntegrityVerifier implements PlatformAttestationVerifier {
     private final GoogleServiceAccountTokenProvider tokenProvider;
     private final DeviceIntegrityProperties.Android config;
     private final Clock clock;
+    private final MeterRegistry meterRegistry;
 
     @Autowired
     public PlayIntegrityVerifier(@Qualifier("playIntegrityRestTemplate") RestTemplate restTemplate,
                                  GoogleServiceAccountTokenProvider tokenProvider,
-                                 DeviceIntegrityProperties properties) {
-        this(restTemplate, tokenProvider, properties, Clock.systemUTC());
+                                 DeviceIntegrityProperties properties,
+                                 ObjectProvider<MeterRegistry> meterRegistry) {
+        this(restTemplate, tokenProvider, properties, Clock.systemUTC(), meterRegistry.getIfAvailable());
     }
 
     PlayIntegrityVerifier(RestTemplate restTemplate, GoogleServiceAccountTokenProvider tokenProvider,
                           DeviceIntegrityProperties properties, Clock clock) {
+        this(restTemplate, tokenProvider, properties, clock, null);
+    }
+
+    PlayIntegrityVerifier(RestTemplate restTemplate, GoogleServiceAccountTokenProvider tokenProvider,
+                          DeviceIntegrityProperties properties, Clock clock, MeterRegistry meterRegistry) {
         this.restTemplate = restTemplate;
         this.tokenProvider = tokenProvider;
         this.config = properties.getAndroid();
         this.clock = clock;
+        this.meterRegistry = meterRegistry;
     }
 
     @Override
@@ -119,15 +132,26 @@ public class PlayIntegrityVerifier implements PlatformAttestationVerifier {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(tokenProvider.getAccessToken(SCOPE));
+        long startNanos = System.nanoTime();
         try {
             PlayIntegrityDecodeResponse response = restTemplate.postForObject(DECODE_URL,
                     new HttpEntity<>(Map.of("integrityToken", integrityToken), headers),
                     PlayIntegrityDecodeResponse.class, config.getPackageName());
+            recordDecode(startNanos, "ok");
             return required(response == null ? null : response.tokenPayloadExternal(), "tokenPayloadExternal");
         } catch (HttpClientErrorException e) {
+            recordDecode(startNanos, "rejected");
             throw new DeviceIntegrityException(ATTESTATION_FAILED, "Google rejected the integrity token: " + e.getStatusCode(), e);
         } catch (RestClientException e) {
+            recordDecode(startNanos, "unavailable");
             throw new DeviceIntegrityException(SERVER_UNAVAILABLE, "Play Integrity API is unavailable", e);
+        }
+    }
+
+    private void recordDecode(long startNanos, String outcome) {
+        if (meterRegistry != null) {
+            Timer.builder(DECODE_METRIC).tag("outcome", outcome).register(meterRegistry)
+                    .record(System.nanoTime() - startNanos, TimeUnit.NANOSECONDS);
         }
     }
 

@@ -145,6 +145,14 @@ Settings use the `wallet.device-integrity.*` prefix, not `mosip.inji.*`, because
 
 `/device/**` must be in `mosip.security.ignore-auth-urls` and `mosip.security.csrf-ignore-urls`.
 
+**Metrics.** Exposed through Micrometer (`/actuator/prometheus` when enabled):
+
+| Metric | Tags | Use |
+|---|---|---|
+| `mimoto.device.proof` (counter) | `mode`, `outcome` (`valid` or the error code) | Share of get-token calls with a valid proof, to decide when to move from `monitor` to `enforce` |
+| `mimoto.device.registration` (counter) | `platform` (`android`, `ios`, `unknown`), `outcome` (`registered`, the error code, or `error`) | Registration health per platform; a rise in `attestation_failed` usually means a configuration or release problem. Android registrations count against the Play Integrity daily quota |
+| `mimoto.device.play_integrity.decode` (timer) | `outcome` (`ok`, `rejected`, `unavailable`) | Latency and availability of Google's decode API |
+
 **Startup check.** With `mode` set to `monitor` or `enforce`, mimoto does not start unless at least one platform is fully configured (Android: `android.package-name`, `android.cert-sha256-digests` and a readable `google.service-account-key-path`; iOS: `ios.team-id` and `ios.bundle-id`), no platform is configured only in part, and nonces are in Redis or `single-instance` is `true`. The error names the missing settings.
 
 **Nonce bucket.** With `spring.cache.type=redis`, nonces are stored in Redis under `injiweb:device-nonce:` and consumed with `GETDEL`, which needs Redis 6.2 or later. Otherwise they are kept in memory, which is only correct for a single mimoto instance.

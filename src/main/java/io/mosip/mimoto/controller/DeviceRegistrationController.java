@@ -1,6 +1,7 @@
 package io.mosip.mimoto.controller;
 
 import com.nimbusds.jose.util.JSONObjectUtils;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.mosip.mimoto.constant.SwaggerLiteralConstants;
 import io.mosip.mimoto.dto.device.DeviceNonceResponse;
 import io.mosip.mimoto.dto.device.DeviceRegistrationRequest;
@@ -11,6 +12,8 @@ import io.mosip.mimoto.service.device.DeviceRegistrationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -29,12 +32,23 @@ import java.util.Map;
 @Tag(name = SwaggerLiteralConstants.DEVICE_NAME, description = SwaggerLiteralConstants.DEVICE_DESCRIPTION)
 public class DeviceRegistrationController {
 
+    static final String METRIC = "mimoto.device.registration";
+
     private final DeviceNonceService nonceService;
     private final DeviceRegistrationService registrationService;
+    private final MeterRegistry meterRegistry;
 
-    public DeviceRegistrationController(DeviceNonceService nonceService, DeviceRegistrationService registrationService) {
+    @Autowired
+    public DeviceRegistrationController(DeviceNonceService nonceService, DeviceRegistrationService registrationService,
+                                        ObjectProvider<MeterRegistry> meterRegistry) {
+        this(nonceService, registrationService, meterRegistry.getIfAvailable());
+    }
+
+    DeviceRegistrationController(DeviceNonceService nonceService, DeviceRegistrationService registrationService,
+                                 MeterRegistry meterRegistry) {
         this.nonceService = nonceService;
         this.registrationService = registrationService;
+        this.meterRegistry = meterRegistry;
     }
 
     @Operation(summary = SwaggerLiteralConstants.DEVICE_NONCE_SUMMARY, description = SwaggerLiteralConstants.DEVICE_NONCE_DESCRIPTION)
@@ -54,10 +68,22 @@ public class DeviceRegistrationController {
             }
             registrationService.register(request.platform(), request.nonce(),
                     JSONObjectUtils.toJSONString(request.publicKeyJwk()), request.integrityToken());
+            record(request, "registered");
             return ResponseEntity.status(HttpStatus.CREATED).build();
         } catch (DeviceIntegrityException e) {
+            record(request, e.getErrorCode());
             log.warn("Device registration rejected: {} ({})", e.getErrorCode(), e.getMessage());
             return error(e.getErrorCode());
+        } catch (RuntimeException e) {
+            record(request, "error");
+            throw e;
+        }
+    }
+
+    private void record(DeviceRegistrationRequest request, String outcome) {
+        if (meterRegistry != null) {
+            String platform = request.platform() == null ? "unknown" : request.platform().name().toLowerCase();
+            meterRegistry.counter(METRIC, "platform", platform, "outcome", outcome).increment();
         }
     }
 

@@ -1,5 +1,6 @@
 package io.mosip.mimoto.controller;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.mosip.mimoto.exception.DeviceIntegrityException;
 import io.mosip.mimoto.exception.ErrorConstants;
 import io.mosip.mimoto.model.DevicePlatform;
@@ -11,6 +12,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -24,13 +26,21 @@ public class DeviceRegistrationControllerTest {
 
     private DeviceNonceService nonceService;
     private DeviceRegistrationService registrationService;
+    private SimpleMeterRegistry meters;
     private MockMvc mockMvc;
 
     @Before
     public void setUp() {
         nonceService = mock(DeviceNonceService.class);
         registrationService = mock(DeviceRegistrationService.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new DeviceRegistrationController(nonceService, registrationService)).build();
+        meters = new SimpleMeterRegistry();
+        mockMvc = MockMvcBuilders.standaloneSetup(new DeviceRegistrationController(nonceService, registrationService, meters))
+                .build();
+    }
+
+    private double count(String platform, String outcome) {
+        var counter = meters.find(DeviceRegistrationController.METRIC).tags("platform", platform, "outcome", outcome).counter();
+        return counter == null ? 0 : counter.count();
     }
 
     @Test
@@ -53,6 +63,7 @@ public class DeviceRegistrationControllerTest {
 
         verify(registrationService).register(eq(DevicePlatform.ANDROID), eq("n"),
                 argThat(jwk -> jwk.contains("\"crv\":\"P-256\"")), eq("t"));
+        assertEquals(1, count("android", "registered"));
     }
 
     @Test
@@ -64,6 +75,7 @@ public class DeviceRegistrationControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("invalid_nonce"))
                 .andExpect(jsonPath("$.error_description").value(ErrorConstants.INVALID_NONCE.getErrorMessage()));
+        assertEquals(1, count("android", "invalid_nonce"));
     }
 
     @Test
@@ -92,5 +104,16 @@ public class DeviceRegistrationControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("invalid_request"));
         verifyNoInteractions(registrationService);
+        assertEquals(1, count("android", "invalid_request"));
+    }
+
+    @Test
+    public void should_countUnexpectedFailures_when_registrationThrows() {
+        doThrow(new IllegalStateException("database unavailable"))
+                .when(registrationService).register(any(), any(), any(), any());
+
+        org.junit.jupiter.api.Assertions.assertThrows(Exception.class, () ->
+                mockMvc.perform(post("/device/register").contentType(MediaType.APPLICATION_JSON).content(BODY)));
+        assertEquals(1, count("android", "error"));
     }
 }
