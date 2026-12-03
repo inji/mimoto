@@ -26,6 +26,9 @@ public class DeviceIntegrityProperties {
     /** Maximum age of a device proof, measured from its iat. */
     private long proofMaxAgeSeconds = 60;
 
+    /** Allows the in-memory nonce bucket, which is only correct when a single mimoto instance runs. */
+    private boolean singleInstance = false;
+
     private Android android = new Android();
 
     private Ios ios = new Ios();

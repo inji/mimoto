@@ -130,6 +130,7 @@ Settings use the `wallet.device-integrity.*` prefix, not `mosip.inji.*`, because
 | `mode` | `off` | `off`, `monitor` or `enforce` |
 | `nonce-ttl-seconds` | `120` | Nonce lifetime, for registration and proofs |
 | `proof-max-age-seconds` | `60` | Maximum device proof age |
+| `single-instance` | `false` | Allows the in-memory nonce bucket when Redis is not the cache. Only for a single mimoto instance |
 | `android.package-name` | | Wallet application id |
 | `android.cert-sha256-digests` | | App signing key SHA-256 from Play Console > App signing, as colon-separated hex or web-safe base64 |
 | `android.allow-unrecognized-app` | `false` | Showcase only: accept `UNRECOGNIZED_VERSION` with a warning; nonce, package, certificate, freshness and device checks remain enforced. Keep false in production. |
@@ -143,6 +144,8 @@ Settings use the `wallet.device-integrity.*` prefix, not `mosip.inji.*`, because
 | `ios.root-ca-path` | | Optional PEM overriding the bundled Apple App Attestation Root CA |
 
 `/device/**` must be in `mosip.security.ignore-auth-urls` and `mosip.security.csrf-ignore-urls`.
+
+**Startup check.** With `mode` set to `monitor` or `enforce`, mimoto does not start unless at least one platform is fully configured (Android: `android.package-name`, `android.cert-sha256-digests` and a readable `google.service-account-key-path`; iOS: `ios.team-id` and `ios.bundle-id`), no platform is configured only in part, and nonces are in Redis or `single-instance` is `true`. The error names the missing settings.
 
 **Nonce bucket.** With `spring.cache.type=redis`, nonces are stored in Redis under `injiweb:device-nonce:` and consumed with `GETDEL`, which needs Redis 6.2 or later. Otherwise they are kept in memory, which is only correct for a single mimoto instance.
 
