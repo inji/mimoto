@@ -276,6 +276,9 @@ public class WalletPresentationServiceTest {
     @Test
     public void should_reportPreRegisteredSchemeWithoutCertFields_when_verifierIsPreRegistered() throws Exception {
         stubOpenId4VpCreate(mockOpenID4VP);
+        when(openID4VPService.getPreRegisteredVerifiers()).thenReturn(List.of(
+                new io.mosip.openID4VP.authorizationRequest.Verifier(
+                        "test-client", List.of("https://verifier.com/redirect"), null)));
         when(verifierService.getTrustedVerifiers()).thenReturn(verifiersDTO);
         when(verifierService.isVerifierClientPreregistered(anyList(), anyString())).thenReturn(true);
         when(verifierService.isVerifierTrustedByWallet(anyString(), anyString())).thenReturn(true);
