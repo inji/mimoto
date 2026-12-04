@@ -1,5 +1,7 @@
 package io.mosip.mimoto.service.device;
 
+import com.upokecenter.cbor.CBORException;
+import com.upokecenter.cbor.CBORObject;
 import io.mosip.mimoto.config.device.DeviceIntegrityProperties;
 import io.mosip.mimoto.exception.DeviceIntegrityException;
 import io.mosip.mimoto.model.DevicePlatform;
@@ -249,10 +251,48 @@ public class AppleAppAttestVerifier implements PlatformAttestationVerifier {
 
     private static Object decodeCbor(byte[] bytes) {
         try {
-            return CborReader.decodeSingle(bytes);
-        } catch (IllegalArgumentException e) {
+            return toJava(CBORObject.DecodeFromBytes(bytes));
+        } catch (CBORException | IllegalArgumentException e) {
             throw new DeviceIntegrityException(ATTESTATION_FAILED, "attestation is not valid CBOR", e);
         }
+    }
+
+    /**
+     * Converts a decoded CBOR item to the plain types the checks use: byte strings to {@code byte[]}, text to
+     * {@link String}, integers to {@link Long}, arrays to {@link List} and maps to {@link Map}. Tags are unwrapped;
+     * any other item is rejected.
+     */
+    static Object toJava(CBORObject item) {
+        CBORObject value = item.isTagged() ? item.Untag() : item;
+        if (value.isNull()) {
+            return null;
+        }
+        return switch (value.getType()) {
+            case ByteString -> value.GetByteString();
+            case TextString -> value.AsString();
+            case Integer -> {
+                if (!value.CanValueFitInInt64()) {
+                    throw new IllegalArgumentException("CBOR integer does not fit in 64 bits");
+                }
+                yield value.AsInt64Value();
+            }
+            case Boolean -> value.AsBoolean();
+            case Array -> {
+                List<Object> list = new ArrayList<>(value.size());
+                for (CBORObject element : value.getValues()) {
+                    list.add(toJava(element));
+                }
+                yield list;
+            }
+            case Map -> {
+                Map<Object, Object> map = new LinkedHashMap<>();
+                for (CBORObject key : value.getKeys()) {
+                    map.put(toJava(key), toJava(value.get(key)));
+                }
+                yield map;
+            }
+            default -> throw new IllegalArgumentException("unsupported CBOR item: " + value.getType());
+        };
     }
 
     private static byte[] decodeBase64(String value) {
@@ -322,13 +362,13 @@ public class AppleAppAttestVerifier implements PlatformAttestationVerifier {
             byte[] credentialId = Arrays.copyOfRange(data, 55, credentialEnd);
             Map<?, ?> extensions = null;
             try {
-                CborReader reader = new CborReader(data, credentialEnd);
-                check(reader.read() instanceof Map<?, ?>, "authData public key is not a COSE key");
+                ByteArrayInputStream rest = new ByteArrayInputStream(data, credentialEnd, data.length - credentialEnd);
+                check(toJava(CBORObject.Read(rest)) instanceof Map<?, ?>, "authData public key is not a COSE key");
                 if ((flags & FLAG_EXTENSION_DATA) != 0) {
-                    extensions = asMap(reader.read(), "authData extensions");
+                    extensions = asMap(toJava(CBORObject.Read(rest)), "authData extensions");
                 }
-                check(reader.position() == data.length, "authData has trailing bytes");
-            } catch (IllegalArgumentException e) {
+                check(rest.available() == 0, "authData has trailing bytes");
+            } catch (CBORException | IllegalArgumentException e) {
                 throw new DeviceIntegrityException(ATTESTATION_FAILED, "authData is malformed", e);
             }
             return new AuthenticatorData(rpIdHash, counter, aaguid, credentialId, extensions);

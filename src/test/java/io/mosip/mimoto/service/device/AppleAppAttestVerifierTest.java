@@ -1,5 +1,6 @@
 package io.mosip.mimoto.service.device;
 
+import com.upokecenter.cbor.CBORObject;
 import io.mosip.mimoto.config.device.DeviceIntegrityProperties;
 import io.mosip.mimoto.config.device.DeviceIntegrityProperties.Ios.Environment;
 import io.mosip.mimoto.exception.DeviceIntegrityException;
@@ -18,6 +19,7 @@ import java.security.cert.X509Certificate;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -127,7 +129,7 @@ public class AppleAppAttestVerifierTest {
     @Test
     public void rejectsChainNotIssuedByConfiguredRoot() throws Exception {
         // Trust only the sample's own credential certificate: the chain then no longer leads to the root
-        Map<?, ?> object = (Map<?, ?>) CborReader.decodeSingle(Base64.getDecoder().decode(attestation));
+        Map<?, ?> object = (Map<?, ?>) AppleAppAttestVerifier.toJava(CBORObject.DecodeFromBytes(Base64.getDecoder().decode(attestation)));
         byte[] credCert = (byte[]) ((List<?>) ((Map<?, ?>) object.get("attStmt")).get("x5c")).get(0);
         X509Certificate leaf = (X509Certificate) CertificateFactory.getInstance("X.509")
                 .generateCertificate(new ByteArrayInputStream(credCert));
@@ -144,9 +146,17 @@ public class AppleAppAttestVerifierTest {
     }
 
     @Test
+    public void rejectsAttestationWithTrailingBytes() {
+        byte[] original = Base64.getDecoder().decode(attestation);
+        byte[] withTrailingByte = Arrays.copyOf(original, original.length + 1);
+
+        assertRejected("not valid CBOR", () -> verify(Base64.getEncoder().encodeToString(withTrailingByte), CHALLENGE));
+    }
+
+    @Test
     public void rejectsTamperedAuthenticatorData() {
         byte[] bytes = Base64.getDecoder().decode(attestation);
-        Map<?, ?> object = (Map<?, ?>) CborReader.decodeSingle(bytes);
+        Map<?, ?> object = (Map<?, ?>) AppleAppAttestVerifier.toJava(CBORObject.DecodeFromBytes(bytes));
         byte[] authData = (byte[]) object.get("authData");
         int at = indexOf(bytes, authData);
         bytes[at + 36] ^= 0x01; // counter's last byte: 0 -> 1
