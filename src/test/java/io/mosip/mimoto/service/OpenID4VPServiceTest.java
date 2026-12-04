@@ -89,11 +89,38 @@ public class OpenID4VPServiceTest {
         assertEquals("io.mosip.openID4VP.OpenID4VP", openID4VP.getClass().getName());
     }
 
-    private List<String> trustAnchorsFor(Map<String, String> injiConfig) {
+    private WalletConfig walletConfigFor(Map<String, String> injiConfig) {
         OpenID4VP openID4VP = new OpenID4VPService(verifierService, injiConfig).create("presentation-123", List.of(), true);
         WalletConfig walletConfig = (WalletConfig) ReflectionTestUtils.getField(openID4VP, "walletConfig");
         assertNotNull(walletConfig);
-        return walletConfig.getVerifierTrustAnchors();
+        return walletConfig;
+    }
+
+    private List<String> trustAnchorsFor(Map<String, String> injiConfig) {
+        return walletConfigFor(injiConfig).getVerifierTrustAnchors();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"true", "TRUE", " true "})
+    public void should_skipResponseUriHostMatch_when_propertyIsTrue(String value) {
+        assertTrue(walletConfigFor(Map.of("openid4vpSkipResponseUriHostMatch", value)).getSkipResponseUriHostMatch());
+    }
+
+    @Test
+    public void should_readSkipResponseUriHostMatchKeyCaseInsensitively_when_boundFromEnvironmentVariable() {
+        assertTrue(walletConfigFor(Map.of("openid4vpskipresponseurihostmatch", "true")).getSkipResponseUriHostMatch());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"false", "", "  ", "yes", "1", "not-a-boolean"})
+    public void should_notSkipResponseUriHostMatch_when_propertyIsFalseOrNotTrue(String value) {
+        assertFalse(walletConfigFor(Map.of("openid4vpSkipResponseUriHostMatch", value)).getSkipResponseUriHostMatch());
+    }
+
+    @Test
+    public void should_notSkipResponseUriHostMatch_when_propertyIsMissingOrInjiConfigIsNull() {
+        assertFalse(walletConfigFor(Map.of()).getSkipResponseUriHostMatch());
+        assertFalse(walletConfigFor(null).getSkipResponseUriHostMatch());
     }
 
     @Test
