@@ -63,7 +63,7 @@ class CredentialFormatTest {
     }
 
     @Test
-    void isMdocShouldBeTrueForMsoMdoc() {
+    void should_identifyMdoc_when_formatIsMsoMdoc() {
         assertTrue(CredentialFormat.isMdoc("mso_mdoc"));
         assertTrue(CredentialFormat.isMdoc("MSO_MDOC"));
         assertFalse(CredentialFormat.isMdoc("vc+sd-jwt"));
@@ -71,7 +71,7 @@ class CredentialFormatTest {
     }
 
     @Test
-    void isSelectivelyDisclosableShouldBeTrueForSdJwtAndMdoc() {
+    void should_identifySelectiveDisclosureSupport_when_formatIsSdJwtOrMdoc() {
         assertTrue(CredentialFormat.isSelectivelyDisclosable("vc+sd-jwt"));
         assertTrue(CredentialFormat.isSelectivelyDisclosable("dc+sd-jwt"));
         assertTrue(CredentialFormat.isSelectivelyDisclosable("mso_mdoc"));

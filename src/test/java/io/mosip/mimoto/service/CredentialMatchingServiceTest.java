@@ -2859,7 +2859,7 @@ public class CredentialMatchingServiceTest {
     }
 
     @Test
-    public void testBuildAvailableCredentialForDcqlMdocReturnsOnlyRequestedClaimsAsSdClaims() throws Exception {
+    public void should_offerOnlyRequestedClaimsAsSdClaims_when_dcqlQueryMatchesMdoc() throws Exception {
         DecryptedCredentialDTO mdoc = createMdocCredential();
         List<ClaimsQuery> matchedClaims = List.of(
                 new ClaimsQuery("family", List.of("org.iso.18013.5.1", "family_name"), null),
@@ -2877,7 +2877,7 @@ public class CredentialMatchingServiceTest {
     }
 
     @Test
-    public void testBuildAvailableCredentialForDcqlMdocWithoutRequestedClaimsReturnsNoSdClaims() throws Exception {
+    public void should_offerNoSdClaims_when_dcqlQueryRequestsNoMdocClaims() throws Exception {
         DecryptedCredentialDTO mdoc = createMdocCredential();
 
         Method method = CredentialMatchingServiceImpl.class.getDeclaredMethod(
@@ -2889,7 +2889,7 @@ public class CredentialMatchingServiceTest {
     }
 
     @Test
-    public void testBuildAvailableCredentialForPresentationExchangeMdocReturnsOnlyDescriptorClaims() throws Exception {
+    public void should_offerOnlyDescriptorClaims_when_presentationExchangeMatchesMdoc() throws Exception {
         DecryptedCredentialDTO mdoc = createMdocCredential();
         Fields familyName = new Fields(List.of("$['org.iso.18013.5.1']['family_name']"), null, null, null, null, null);
         Fields notInCredential = new Fields(List.of("$['org.iso.18013.5.1']['portrait']"), null, null, null, null, null);
@@ -2905,7 +2905,7 @@ public class CredentialMatchingServiceTest {
     }
 
     @Test
-    public void testBuildAvailableCredentialForMdocDoesNotOfferSameElementFromAnotherNamespace() throws Exception {
+    public void should_notOfferElement_when_itBelongsToAnotherNamespace() throws Exception {
         DecryptedCredentialDTO mdoc = createMdocCredential();
         List<ClaimsQuery> matchedClaims = List.of(
                 new ClaimsQuery("photo-given", List.of("org.example.photoid.1", "given_name"), null));
@@ -2941,7 +2941,7 @@ public class CredentialMatchingServiceTest {
     }
 
     @Test
-    public void testMatchesInputDescriptorForMdocWhenDescriptorIdIsTheDocType() throws Exception {
+    public void should_matchMdoc_when_descriptorIdIsTheDocType() throws Exception {
         // The descriptor also has a bracket field path, resolved against the claims grouped by namespace
         when(credentialFormatHandlerFactory.getHandler(CredentialFormat.MSO_MDOC.getFormat()))
                 .thenReturn(credentialFormatHandler);
@@ -2953,13 +2953,13 @@ public class CredentialMatchingServiceTest {
     }
 
     @Test
-    public void testMatchesInputDescriptorForMdocRejectsAnotherDocType() throws Exception {
+    public void should_rejectCredential_when_mdocDocTypeDiffers() throws Exception {
         assertFalse(invokeMatchesInputDescriptor(mdocCredentialResponse("org.example.photoid.1"),
                 mdocDescriptor(MdocTestData.MDL_DOC_TYPE)));
     }
 
     @Test
-    public void testMatchesInputDescriptorForMdocRejectsAnotherDocTypeWithoutFields() throws Exception {
+    public void should_rejectCredential_when_mdocDocTypeDiffersAndDescriptorHasNoFields() throws Exception {
         InputDescriptor descriptor = new InputDescriptor(MdocTestData.MDL_DOC_TYPE, null, null,
                 Map.of("mso_mdoc", Map.of("alg", List.of("ES256"))), new Constraints(null, null));
 
@@ -2968,7 +2968,7 @@ public class CredentialMatchingServiceTest {
     }
 
     @Test
-    public void testMatchesInputDescriptorForMdocRejectsUnreadableCredential() throws Exception {
+    public void should_rejectCredential_when_mdocCannotBeRead() throws Exception {
         VCCredentialResponse vc = VCCredentialResponse.builder()
                 .format(CredentialFormat.MSO_MDOC.getFormat())
                 .credential("not-an-mdoc")
@@ -2978,7 +2978,7 @@ public class CredentialMatchingServiceTest {
     }
 
     @Test
-    public void testMatchesInputDescriptorForMdocRejectsFieldTheCredentialDoesNotHold() throws Exception {
+    public void should_rejectCredential_when_mdocLacksRequestedField() throws Exception {
         when(credentialFormatHandlerFactory.getHandler(CredentialFormat.MSO_MDOC.getFormat()))
                 .thenReturn(credentialFormatHandler);
         doReturn(Map.of("sdClaimValues", Map.of(MdocTestData.ISO_NAMESPACE, Map.of("family_name", "Smith"))))

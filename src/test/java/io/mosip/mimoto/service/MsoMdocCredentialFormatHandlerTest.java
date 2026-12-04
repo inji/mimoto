@@ -211,7 +211,7 @@ class MsoMdocCredentialFormatHandlerTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void extractAllCredentialPropertiesShouldKeySdClaimsByNamespaceAndElement() throws Exception {
+    void should_preserveNamespacedSdClaims_when_elementIdentifiersOverlap() throws Exception {
         vcCredentialResponse.setCredential("cborBase64");
 
         Map<String, Object> isoGivenName = Map.of("elementIdentifier", "given_name", "elementValue", "John");
