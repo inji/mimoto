@@ -334,8 +334,9 @@ public class WalletPresentationServiceImpl implements WalletPresentationService 
                 }
                 DecryptedCredentialDTO credentialForSubmission =
                         resolveCredentialForSubmission(sessionDto, walletCredentialsById);
+                Map<String, List<String>> claimsForQuery = selectedSdClaimsForQuery(selection, id, effectiveSdClaims);
                 credentials.add(toLibraryCredential(credentialForSubmission,
-                        scopeSdClaimsToQuery(effectiveSdClaims, id, credentialQuery, credentialForSubmission)));
+                        scopeSdClaimsToQuery(claimsForQuery, id, credentialQuery, credentialForSubmission)));
             }
             result.merge(mapKey, credentials, (existing, incoming) -> {
                 List<Credential> merged = new ArrayList<>(existing);
@@ -344,6 +345,21 @@ public class WalletPresentationServiceImpl implements WalletPresentationService 
             });
         }
         return result;
+    }
+
+    /**
+     * A query's own {@code selectedSdClaims} entry for the credential wins over the merged
+     * credential-level map, so another query's selection never widens it. An explicit empty
+     * list shares no selectively disclosable claims for this query. Without its own entry the
+     * query falls back to the merged map, as before.
+     */
+    private Map<String, List<String>> selectedSdClaimsForQuery(
+            DcqlCredentialSelection selection, String credentialId, Map<String, List<String>> effectiveSdClaims) {
+        Map<String, List<String>> own = selection.getSelectedSdClaims();
+        if (own != null && own.get(credentialId) != null) {
+            return Map.of(credentialId, own.get(credentialId));
+        }
+        return effectiveSdClaims;
     }
 
     /**
@@ -380,9 +396,23 @@ public class WalletPresentationServiceImpl implements WalletPresentationService 
         }
         String selected = normalizeSdClaimPath(selectedPath);
         String requested = normalizeSdClaimPath(DcqlClaimSetHelper.buildClaimPath(segments));
-        return selected.equals(requested)
-                || selected.startsWith(requested + ".")
-                || selected.startsWith(requested + "[");
+        return DcqlClaimSetHelper.claimPathMatches(selected, requested)
+                || isDescendantOfRequestedPath(selected, requested);
+    }
+
+    /**
+     * True when a parent of {@code selected} matches {@code requested}, with {@code [*]} in the
+     * requested path matching any array index (e.g. {@code degrees[0].type} under {@code degrees[*]}).
+     */
+    private boolean isDescendantOfRequestedPath(String selected, String requested) {
+        for (int i = 1; i < selected.length(); i++) {
+            char c = selected.charAt(i);
+            if ((c == '.' || c == '[')
+                    && DcqlClaimSetHelper.claimPathMatches(selected.substring(0, i), requested)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -548,7 +578,7 @@ public class WalletPresentationServiceImpl implements WalletPresentationService 
         Map<String, List<String>> explicit = request.resolveEffectiveSelectedSdClaims();
         SelectedSdClaimsUtil.mergeInto(merged, explicit);
         if (!request.isDcqlSubmission()) {
-            resolvePresentationExchangeMdocClaims(request, sessionData, merged);
+            resolvePresentationExchangeMdocClaims(request, sessionData, walletCredentialsById, merged);
             return merged.isEmpty() ? null : merged;
         }
 
@@ -577,13 +607,15 @@ public class WalletPresentationServiceImpl implements WalletPresentationService 
     /**
      * Presentation Exchange: an mso_mdoc credential without an explicit selection discloses the
      * claims its input descriptor asks for ({@code constraints.fields[].path}, e.g.
-     * {@code $['org.iso.18013.5.1']['given_name']}). Paths the credential does not hold are
+     * {@code $['org.iso.18013.5.1']['given_name']}), taking only the first held entry of each
+     * field's path alternatives. Paths the credential does not hold are
      * dropped by the filter, so nothing outside the request is shared. An explicit empty
      * selection means the user deselected every claim, so nothing is added for it.
      */
     private void resolvePresentationExchangeMdocClaims(
             SubmitPresentationRequestDTO request,
             VerifiablePresentationSessionData sessionData,
+            Map<String, DecryptedCredentialDTO> walletCredentialsById,
             Map<String, List<String>> merged) {
         if (!(sessionData.getParsedAuthorizationRequest() instanceof AuthorizationPresentationExchangeRequest peRequest)
                 || peRequest.getPresentationDefinition() == null
@@ -612,10 +644,11 @@ public class WalletPresentationServiceImpl implements WalletPresentationService 
                     || descriptor.getConstraints().getFields() == null) {
                 continue;
             }
+            Set<MdocClaim> heldClaims = heldMdocClaims(resolveCredentialForSubmission(sessionDto, walletCredentialsById));
             List<String> paths = descriptor.getConstraints().getFields().stream()
                     .filter(Objects::nonNull)
                     .filter(field -> field.getPath() != null)
-                    .flatMap(field -> field.getPath().stream())
+                    .map(field -> firstHeldPath(field.getPath(), heldClaims))
                     .filter(Objects::nonNull)
                     .distinct()
                     .toList();
@@ -625,6 +658,46 @@ public class WalletPresentationServiceImpl implements WalletPresentationService 
                         credentialId, descriptor.getId(), paths);
             }
         }
+    }
+
+    /**
+     * The entries of a Presentation Exchange field's {@code path} are alternatives tried in order,
+     * so only the first one the credential holds is disclosed. When the held claims are unknown,
+     * the first non-null entry is used and the mdoc filter drops it if the credential lacks it.
+     */
+    private String firstHeldPath(List<String> alternatives, Set<MdocClaim> heldClaims) {
+        return alternatives.stream()
+                .filter(Objects::nonNull)
+                .filter(path -> heldClaims.isEmpty() || heldClaims.contains(MdocSelectiveDisclosureUtil.parse(path)))
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * Namespace and element of every issuer-signed item the mdoc holds, read from the handler's
+     * {@code sdClaimValues} (namespace to element map). Empty when the credential cannot be read.
+     */
+    private Set<MdocClaim> heldMdocClaims(DecryptedCredentialDTO credential) {
+        Set<MdocClaim> held = new HashSet<>();
+        try {
+            Map<String, ?> allProps = credentialFormatHandlerFactory
+                    .getHandler(credential.getCredential().getFormat())
+                    .extractAllCredentialProperties(credential.getCredential());
+            if (allProps != null && allProps.get("sdClaimValues") instanceof Map<?, ?> byNamespace) {
+                byNamespace.forEach((namespace, elements) -> {
+                    if (namespace instanceof String ns && elements instanceof Map<?, ?> elementMap) {
+                        elementMap.keySet().forEach(element -> {
+                            if (element instanceof String el) {
+                                held.add(new MdocClaim(ns, el));
+                            }
+                        });
+                    }
+                });
+            }
+        } catch (Exception e) {
+            log.warn("Could not read mso_mdoc claims for credential {}: {}", credential.getId(), e.getMessage());
+        }
+        return held;
     }
 
     private void processDcqlSelectionCredentials(

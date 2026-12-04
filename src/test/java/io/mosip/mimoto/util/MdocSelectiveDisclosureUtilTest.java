@@ -34,19 +34,19 @@ public class MdocSelectiveDisclosureUtilTest {
     private static final MdocClaim ISO_FAMILY_NAME = new MdocClaim(ISO_NAMESPACE, "family_name");
 
     @Test
-    public void toJsonPathKeepsDottedNamespaceInOneSegment() {
+    public void should_keepDottedNamespaceInOneSegment_when_buildingJsonPath() {
         assertEquals("$['org.iso.18013.5.1']['family_name']",
                 MdocSelectiveDisclosureUtil.toJsonPath(ISO_NAMESPACE, "family_name"));
     }
 
     @Test
-    public void toJsonPathRoundTripsThroughParse() {
+    public void should_roundTripThroughParse_when_buildingJsonPath() {
         String path = MdocSelectiveDisclosureUtil.toJsonPath("org.example.1", "it's.dotted");
         assertEquals(new MdocClaim("org.example.1", "it's.dotted"), MdocSelectiveDisclosureUtil.parse(path));
     }
 
     @Test
-    public void parseSupportsAllClaimPathForms() {
+    public void should_parseClaim_when_pathUsesAnySupportedForm() {
         assertEquals(ISO_FAMILY_NAME, MdocSelectiveDisclosureUtil.parse("org.iso.18013.5.1.family_name"));
         assertEquals(ISO_FAMILY_NAME, MdocSelectiveDisclosureUtil.parse("$['org.iso.18013.5.1']['family_name']"));
         assertEquals(ISO_FAMILY_NAME, MdocSelectiveDisclosureUtil.parse("$['org.iso.18013.5.1'].family_name"));
@@ -57,7 +57,7 @@ public class MdocSelectiveDisclosureUtilTest {
     }
 
     @Test
-    public void parseReturnsNullWithoutNamespace() {
+    public void should_returnNull_when_pathHasNoNamespace() {
         assertNull(MdocSelectiveDisclosureUtil.parse("family_name"));
         assertNull(MdocSelectiveDisclosureUtil.parse("$.family_name"));
         assertNull(MdocSelectiveDisclosureUtil.parse(" "));
@@ -65,7 +65,7 @@ public class MdocSelectiveDisclosureUtilTest {
     }
 
     @Test
-    public void filterKeepsOnlySelectedItemWithOriginalBytes() throws Exception {
+    public void should_keepOnlySelectedItemWithOriginalBytes_when_filtering() throws Exception {
         byte[] givenName = item(0, "given_name", "Alice");
         byte[] familyName = item(1, "family_name", "Smith");
         String mdoc = toBase64Url(document(MDL_DOC_TYPE, isoItems(givenName, familyName)));
@@ -82,7 +82,7 @@ public class MdocSelectiveDisclosureUtilTest {
     }
 
     @Test
-    public void filterKeepsIssuerAuthUnchanged() throws Exception {
+    public void should_keepIssuerAuthUnchanged_when_filtering() throws Exception {
         Map document = document(MDL_DOC_TYPE, isoItems(item(0, "given_name", "Alice")));
         byte[] issuerAuth = encode(((Map) document.get(new UnicodeString("issuerSigned"))).get(new UnicodeString("issuerAuth")));
 
@@ -92,7 +92,7 @@ public class MdocSelectiveDisclosureUtilTest {
     }
 
     @Test
-    public void filterSupportsIssuerSignedRoot() throws Exception {
+    public void should_filter_when_rootIsIssuerSigned() throws Exception {
         byte[] familyName = item(1, "family_name", "Smith");
         String mdoc = toBase64Url(issuerSigned(MDL_DOC_TYPE, isoItems(item(0, "given_name", "Alice"), familyName)));
 
@@ -105,7 +105,7 @@ public class MdocSelectiveDisclosureUtilTest {
     }
 
     @Test
-    public void filterSupportsDeviceResponseRoot() throws Exception {
+    public void should_filter_when_rootIsDeviceResponse() throws Exception {
         byte[] givenName = item(0, "given_name", "Alice");
         Array documents = new Array();
         documents.add(document(MDL_DOC_TYPE, isoItems(givenName, item(1, "family_name", "Smith"))));
@@ -123,7 +123,7 @@ public class MdocSelectiveDisclosureUtilTest {
     }
 
     @Test
-    public void filterWithDcqlClaimPathSharesOnlyThatClaim() throws Exception {
+    public void should_shareOnlyThatClaim_when_selectionUsesDcqlClaimPath() throws Exception {
         byte[] familyName = item(1, "family_name", "Smith");
         String mdoc = toBase64Url(document(MDL_DOC_TYPE, isoItems(item(0, "given_name", "Alice"), familyName)));
         String claimPath = DcqlClaimSetHelper.buildClaimPath(List.of(ISO_NAMESPACE, "family_name"));
@@ -135,7 +135,7 @@ public class MdocSelectiveDisclosureUtilTest {
     }
 
     @Test
-    public void filterDoesNotDiscloseSameElementFromAnotherNamespace() throws Exception {
+    public void should_notDiscloseElement_when_itBelongsToAnotherNamespace() throws Exception {
         byte[] isoGivenName = item(0, "given_name", "Alice");
         java.util.Map<String, List<byte[]>> itemsByNamespace = new LinkedHashMap<>();
         itemsByNamespace.put(ISO_NAMESPACE, List.of(isoGivenName));
@@ -150,7 +150,7 @@ public class MdocSelectiveDisclosureUtilTest {
     }
 
     @Test
-    public void filterDoesNotConfuseDottedNamespaceAndDottedElement() throws Exception {
+    public void should_keepNamespaceAndElementApart_when_bothContainDots() throws Exception {
         // ("org.example.1", "contact.phone") and ("org.example.1.contact", "phone") are different claims
         byte[] dottedElement = item(0, "contact.phone", "111");
         byte[] dottedNamespace = item(1, "phone", "222");
@@ -173,7 +173,7 @@ public class MdocSelectiveDisclosureUtilTest {
     }
 
     @Test
-    public void filterRemovesNameSpacesWhenNothingIsSelected() throws Exception {
+    public void should_removeNameSpaces_when_nothingIsSelected() throws Exception {
         String mdoc = toBase64Url(document(MDL_DOC_TYPE, isoItems(item(0, "given_name", "Alice"))));
 
         Map issuerSigned = issuerSignedOf(MdocSelectiveDisclosureUtil.filter(mdoc, Collections.emptyList()));
@@ -183,7 +183,7 @@ public class MdocSelectiveDisclosureUtilTest {
     }
 
     @Test
-    public void filterRemovesNameSpacesWhenNothingMatches() throws Exception {
+    public void should_removeNameSpaces_when_nothingMatches() throws Exception {
         String mdoc = toBase64Url(document(MDL_DOC_TYPE, isoItems(item(0, "given_name", "Alice"))));
 
         assertNull(issuerSignedOf(MdocSelectiveDisclosureUtil.filter(mdoc, List.of("org.iso.18013.5.1.Given_Name")))
@@ -193,7 +193,7 @@ public class MdocSelectiveDisclosureUtilTest {
     }
 
     @Test
-    public void filterKeepsTag30AndTag38ItemsAsEncoded() throws Exception {
+    public void should_keepTag30AndTag38ItemsAsEncoded_when_filtering() throws Exception {
         // With the decoder defaults these would be rewritten, or rejected when they are not
         // a two-item array, so the mdoc could not be re-encoded byte for byte
         Array rational = new Array();
@@ -226,7 +226,7 @@ public class MdocSelectiveDisclosureUtilTest {
     }
 
     @Test
-    public void filterKeepsTag30AndTag38InsideSelectedItemValue() throws Exception {
+    public void should_keepTag30AndTag38_when_insideSelectedItemValue() throws Exception {
         Array rationalWithThreeItems = new Array();
         rationalWithThreeItems.add(new UnsignedInteger(1));
         rationalWithThreeItems.add(new UnsignedInteger(3));
@@ -242,7 +242,7 @@ public class MdocSelectiveDisclosureUtilTest {
     }
 
     @Test
-    public void filterKeepsStandardBase64Variant() throws Exception {
+    public void should_keepStandardBase64Variant_when_inputIsStandardBase64() throws Exception {
         byte[] original = encode(document(MDL_DOC_TYPE, isoItems(item(0, "given_name", "Alice"))));
         String mdoc = Base64.getEncoder().encodeToString(original);
 
@@ -252,42 +252,42 @@ public class MdocSelectiveDisclosureUtilTest {
     }
 
     @Test(expected = IllegalArgumentException.class)
-    public void filterThrowsWhenSelectedClaimsNull() throws Exception {
+    public void should_throwIllegalArgumentException_when_selectedClaimsAreNull() throws Exception {
         MdocSelectiveDisclosureUtil.filter(toBase64Url(document(MDL_DOC_TYPE, isoItems(item(0, "given_name", "Alice")))), null);
     }
 
     @Test(expected = IllegalArgumentException.class)
-    public void filterThrowsWhenCredentialIsNotBase64() {
+    public void should_throwIllegalArgumentException_when_credentialIsNotBase64() {
         MdocSelectiveDisclosureUtil.filter("not base64 !!", List.of("org.iso.18013.5.1.given_name"));
     }
 
     @Test(expected = IllegalArgumentException.class)
-    public void filterThrowsWhenCredentialIsNotCborMdoc() {
+    public void should_throwIllegalArgumentException_when_credentialIsNotCborMdoc() {
         String notAnMdoc = Base64.getUrlEncoder().withoutPadding().encodeToString(new byte[]{0x01});
         MdocSelectiveDisclosureUtil.filter(notAnMdoc, List.of("org.iso.18013.5.1.given_name"));
     }
 
     @Test(expected = IllegalArgumentException.class)
-    public void filterThrowsWhenCredentialIsBlank() {
+    public void should_throwIllegalArgumentException_when_credentialIsBlank() {
         MdocSelectiveDisclosureUtil.filter(" ", List.of("org.iso.18013.5.1.given_name"));
     }
 
     @Test
-    public void docTypeIsReadFromMsoOfIssuerSigned() throws Exception {
+    public void should_readDocTypeFromMso_when_rootIsIssuerSigned() throws Exception {
         String mdoc = toBase64Url(issuerSigned(MDL_DOC_TYPE, isoItems(item(0, "given_name", "Alice"))));
 
         assertEquals(MDL_DOC_TYPE, MdocSelectiveDisclosureUtil.docType(mdoc));
     }
 
     @Test
-    public void docTypeIsReadFromMsoOfDocument() throws Exception {
+    public void should_readDocTypeFromMso_when_rootIsDocument() throws Exception {
         String mdoc = toBase64Url(document("org.example.photoid.1", isoItems(item(0, "given_name", "Alice"))));
 
         assertEquals("org.example.photoid.1", MdocSelectiveDisclosureUtil.docType(mdoc));
     }
 
     @Test
-    public void docTypeFallsBackToTopLevelDocType() throws Exception {
+    public void should_fallBackToTopLevelDocType_when_msoHasNone() throws Exception {
         Map document = new Map();
         document.put(new UnicodeString("docType"), new UnicodeString(MDL_DOC_TYPE));
         document.put(new UnicodeString("issuerSigned"), new Map());
@@ -296,7 +296,7 @@ public class MdocSelectiveDisclosureUtilTest {
     }
 
     @Test
-    public void docTypeIsNullForUnreadableCredential() {
+    public void should_returnNullDocType_when_credentialIsUnreadable() {
         assertNull(MdocSelectiveDisclosureUtil.docType(null));
         assertNull(MdocSelectiveDisclosureUtil.docType(" "));
         assertNull(MdocSelectiveDisclosureUtil.docType("not base64 !!"));
