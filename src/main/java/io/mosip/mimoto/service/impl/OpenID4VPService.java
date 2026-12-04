@@ -52,6 +52,7 @@ public class OpenID4VPService {
     private static final String ED_DSA = "EdDSA";
 
     private static final String VERIFIER_TRUST_ANCHORS_KEY = "openid4vpVerifierTrustAnchors";
+    private static final String SKIP_RESPONSE_URI_HOST_MATCH_KEY = "openid4vpSkipResponseUriHostMatch";
     // Reject content after the JSON value (e.g. two arrays), so a malformed property is not partially trusted
     private static final ObjectMapper OBJECT_MAPPER =
             new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
@@ -89,22 +90,38 @@ public class OpenID4VPService {
                 defaultConfig.isPresentationDefinitionUriSupported(),
                 trustedVerifiers != null ? trustedVerifiers : List.of(),
                 validateTrustedVerifier,
-                getVerifierTrustAnchors()
+                getVerifierTrustAnchors(),
+                isResponseUriHostMatchSkipped()
         );
+    }
+
+    // Case-insensitive: environment variables bind lower-cased keys
+    private String getInjiConfigValue(String key) {
+        if (injiConfig == null) {
+            return null;
+        }
+        Map<String, String> config = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        config.putAll(injiConfig);
+        return config.get(key);
+    }
+
+    /**
+     * Reads {@code mosip.inji.openid4vpSkipResponseUriHostMatch}. When {@code true}, an x509_san_dns request is
+     * accepted even if its response_uri host differs from the client_id DNS name. Dev/test only: a missing or
+     * non-"true" value means the check stays on.
+     */
+    private boolean isResponseUriHostMatchSkipped() {
+        String value = getInjiConfigValue(SKIP_RESPONSE_URI_HOST_MATCH_KEY);
+        return value != null && Boolean.parseBoolean(value.trim());
     }
 
     /**
      * Reads {@code mosip.inji.openid4vpVerifierTrustAnchors}: a JSON array of base64 DER root CA certificates used
-     * to validate the x5c chain of x509_hash verifiers. A missing or malformed value means no trust anchors.
+     * to validate the x5c chain of x509_hash and x509_san_dns verifiers. A missing or malformed value means no trust
+     * anchors.
      */
     private List<String> getVerifierTrustAnchors() {
-        if (injiConfig == null) {
-            return List.of();
-        }
-        // Case-insensitive: environment variables bind lower-cased keys
-        Map<String, String> config = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-        config.putAll(injiConfig);
-        String json = config.get(VERIFIER_TRUST_ANCHORS_KEY);
+        String json = getInjiConfigValue(VERIFIER_TRUST_ANCHORS_KEY);
         if (json == null || json.isBlank()) {
             return List.of();
         }
