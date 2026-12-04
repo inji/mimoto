@@ -23,6 +23,7 @@ import io.mosip.mimoto.service.impl.OpenID4VPService;
 import io.mosip.mimoto.service.impl.SessionManager;
 import io.mosip.mimoto.service.impl.WalletPresentationServiceImpl;
 import jakarta.servlet.http.HttpSession;
+import io.mosip.mimoto.util.MdocTestData;
 import io.mosip.mimoto.util.SigningKeyUtil;
 import io.mosip.mimoto.util.UrlParameterUtils;
 import io.mosip.openID4VP.OpenID4VP;
@@ -32,10 +33,16 @@ import io.mosip.openID4VP.authorizationRequest.AuthorizationRequest;
 import io.mosip.openID4VP.authorizationRequest.AuthorizationDcqlRequest;
 import io.mosip.openID4VP.authorizationRequest.clientMetadata.ClientMetadata;
 import io.mosip.openID4VP.authorizationRequest.clientMetadata.ClientMetadataDraft23;
+import io.mosip.openID4VP.authorizationRequest.presentationDefinition.Constraints;
+import io.mosip.openID4VP.authorizationRequest.presentationDefinition.Fields;
+import io.mosip.openID4VP.authorizationRequest.presentationDefinition.InputDescriptor;
+import io.mosip.openID4VP.authorizationRequest.presentationDefinition.PresentationDefinition;
 import io.mosip.openID4VP.authorizationResponse.unsignedVPToken.UnsignedVPToken;
 import io.mosip.openID4VP.authorizationResponse.vpTokenSigningResult.VPTokenSigningResult;
 import io.mosip.openID4VP.common.OpenID4VPErrorCodes;
 import io.mosip.openID4VP.constants.FormatType;
+import io.mosip.openID4VP.dcql.query.ClaimsQuery;
+import io.mosip.openID4VP.dcql.query.CredentialQuery;
 import io.mosip.openID4VP.dcql.query.DCQLQuery;
 import io.mosip.openID4VP.exceptions.OpenID4VPExceptions;
 import io.mosip.openID4VP.verifier.VerifierResponse;
@@ -928,7 +935,7 @@ public class WalletPresentationServiceTest {
     }
 
     @Test
-    public void testSubmitPresentationDcqlUnionsClaimSetPathsForSameCredentialAcrossQueries() throws Exception {
+    public void should_scopeClaimSetPathsPerQuery_when_sameCredentialServesSeveralQueries() throws Exception {
         String credentialId = "d0b504e8-adaf-4df1-9ba0-2d2a5c52e519";
         String ageQueryId = "age-proof";
         String dobQueryId = "dob-proof";
@@ -1019,8 +1026,9 @@ public class WalletPresentationServiceTest {
             ArgumentCaptor<Map<String, List<io.mosip.openID4VP.wallet.Credential>>> mapCaptor =
                     ArgumentCaptor.forClass(Map.class);
             verify(mockOpenID4VP).constructUnsignedVPToken(mapCaptor.capture());
-            String filteredSdJwt = (String) mapCaptor.getValue().get(ageQueryId).get(0).getData();
-            assertEquals("header.payload.sig~ageDiscB64~dobDiscB64~", filteredSdJwt);
+            Map<String, List<io.mosip.openID4VP.wallet.Credential>> credentialMap = mapCaptor.getValue();
+            assertEquals("header.payload.sig~ageDiscB64~", credentialMap.get(ageQueryId).get(0).getData());
+            assertEquals("header.payload.sig~dobDiscB64~", credentialMap.get(dobQueryId).get(0).getData());
         }
     }
 
@@ -2381,16 +2389,18 @@ public class WalletPresentationServiceTest {
     }
 
     @Test
-    public void testToLibraryCredentialMsoMdocWithStringCredentialReturnsMsoMdocCredential() throws Exception {
+    public void should_discloseNoItems_when_mdocSelectionIsEmpty() throws Exception {
         Method method = WalletPresentationServiceImpl.class.getDeclaredMethod(
                 "toLibraryCredential", DecryptedCredentialDTO.class, Map.class);
         method.setAccessible(true);
 
+        String mdoc = MdocTestData.toBase64Url(MdocTestData.issuerSigned(MdocTestData.MDL_DOC_TYPE,
+                MdocTestData.isoItems(MdocTestData.item(0, "given_name", "Alice"))));
         DecryptedCredentialDTO dto = DecryptedCredentialDTO.builder()
                 .id("mdoc-cred-1")
                 .credential(VCCredentialResponse.builder()
                         .format(CredentialFormat.MSO_MDOC.getFormat())
-                        .credential("base64url-encoded-mdoc-data")
+                        .credential(mdoc)
                         .build())
                 .build();
 
@@ -2399,7 +2409,10 @@ public class WalletPresentationServiceTest {
         assertNotNull(result);
         assertEquals(FormatType.MSO_MDOC, result.getFormat());
         assertEquals("mdoc-cred-1", result.getCredentialId());
-        assertEquals("base64url-encoded-mdoc-data", result.getData());
+        co.nstant.in.cbor.model.Map issuerSigned =
+                (co.nstant.in.cbor.model.Map) MdocTestData.fromBase64Url((String) result.getData());
+        assertNull(issuerSigned.get(new co.nstant.in.cbor.model.UnicodeString("nameSpaces")));
+        assertNotNull(issuerSigned.get(new co.nstant.in.cbor.model.UnicodeString("issuerAuth")));
     }
 
     @Test
@@ -2423,6 +2436,473 @@ public class WalletPresentationServiceTest {
             assertTrue(e.getCause() instanceof InvalidRequestException);
             assertTrue(e.getCause().getMessage().contains("mso_mdoc data must be a String"));
         }
+    }
+
+    @Test
+    public void should_discloseOnlySelectedItems_when_mdocSelectionIsGiven() throws Exception {
+        Method method = WalletPresentationServiceImpl.class.getDeclaredMethod(
+                "toLibraryCredential", DecryptedCredentialDTO.class, Map.class);
+        method.setAccessible(true);
+
+        byte[] givenName = MdocTestData.item(0, "given_name", "Alice");
+        String mdoc = MdocTestData.toBase64Url(MdocTestData.issuerSigned(MdocTestData.MDL_DOC_TYPE,
+                MdocTestData.isoItems(givenName, MdocTestData.item(1, "family_name", "Smith"))));
+        DecryptedCredentialDTO dto = DecryptedCredentialDTO.builder()
+                .id("mdoc-cred-1")
+                .credential(VCCredentialResponse.builder()
+                        .format(CredentialFormat.MSO_MDOC.getFormat())
+                        .credential(mdoc)
+                        .build())
+                .build();
+        Map<String, List<String>> selectedSdClaims = Map.of("mdoc-cred-1", List.of("org.iso.18013.5.1.given_name"));
+
+        Credential result = (Credential) method.invoke(walletPresentationService, dto, selectedSdClaims);
+
+        assertEquals(FormatType.MSO_MDOC, result.getFormat());
+        assertEquals("mdoc-cred-1", result.getCredentialId());
+        co.nstant.in.cbor.model.Map issuerSigned =
+                (co.nstant.in.cbor.model.Map) MdocTestData.fromBase64Url((String) result.getData());
+        co.nstant.in.cbor.model.Map nameSpaces = (co.nstant.in.cbor.model.Map)
+                issuerSigned.get(new co.nstant.in.cbor.model.UnicodeString("nameSpaces"));
+        co.nstant.in.cbor.model.Array items = (co.nstant.in.cbor.model.Array)
+                nameSpaces.get(new co.nstant.in.cbor.model.UnicodeString(MdocTestData.ISO_NAMESPACE));
+        assertEquals(1, items.getDataItems().size());
+        assertArrayEquals(givenName, ((co.nstant.in.cbor.model.ByteString) items.getDataItems().get(0)).getBytes());
+    }
+
+    @Test
+    public void should_throwInsteadOfSharingFullMdoc_when_filteringFails() throws Exception {
+        Method method = WalletPresentationServiceImpl.class.getDeclaredMethod(
+                "toLibraryCredential", DecryptedCredentialDTO.class, Map.class);
+        method.setAccessible(true);
+
+        DecryptedCredentialDTO dto = DecryptedCredentialDTO.builder()
+                .id("mdoc-cred-1")
+                .credential(VCCredentialResponse.builder()
+                        .format(CredentialFormat.MSO_MDOC.getFormat())
+                        .credential("invalid-mdoc")
+                        .build())
+                .build();
+
+        try {
+            method.invoke(walletPresentationService, dto, Map.of("mdoc-cred-1", List.of("org.iso.18013.5.1.given_name")));
+            fail("Expected InvalidRequestException");
+        } catch (InvocationTargetException e) {
+            assertTrue(e.getCause() instanceof InvalidRequestException);
+            assertTrue(e.getCause().getMessage().contains("Selective disclosure failed for mso_mdoc credential mdoc-cred-1"));
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void should_useInputDescriptorPaths_when_peMdocHasNoSelection() throws Exception {
+        Method method = WalletPresentationServiceImpl.class.getDeclaredMethod(
+                "resolveSubmissionSdClaims", SubmitPresentationRequestDTO.class,
+                VerifiablePresentationSessionData.class, Map.class);
+        method.setAccessible(true);
+
+        Fields givenNameField = new Fields(
+                List.of("$['org.iso.18013.5.1']['given_name']"), null, null, null, null, null);
+        Fields ageField = new Fields(
+                List.of("$['org.iso.18013.5.1']['age_over_18']"), null, null, null, null, null);
+        Map<String, Map<String, List<String>>> mdocFormat = Map.of("mso_mdoc", Map.of("alg", List.of("ES256")));
+        InputDescriptor mdlDescriptor = new InputDescriptor(
+                "org.iso.18013.5.1.mDL", "", "", mdocFormat,
+                new Constraints(List.of(givenNameField, ageField), null));
+        PresentationDefinition presentationDefinition = new PresentationDefinition(
+                "pd-mdl", List.of(mdlDescriptor), null, "", mdocFormat);
+        AuthorizationPresentationExchangeRequest peRequest = new AuthorizationPresentationExchangeRequest(
+                "client-id", "vp_token", "direct_post", "https://test-responseUri", "https://response-uri",
+                "mock-nonce", null, "mock-state", presentationDefinition, null);
+
+        DecryptedCredentialDTO mdocDto = DecryptedCredentialDTO.builder()
+                .id("mdoc-cred-1")
+                .identifier("org.iso.18013.5.1.mDL")
+                .credential(VCCredentialResponse.builder()
+                        .format(CredentialFormat.MSO_MDOC.getFormat())
+                        .credential("raw-mdoc")
+                        .build())
+                .build();
+        VerifiablePresentationSessionData sessionData = new VerifiablePresentationSessionData();
+        sessionData.setMatchingCredentials(List.of(mdocDto));
+        sessionData.setParsedAuthorizationRequest(peRequest);
+
+        SubmitPresentationRequestDTO request = SubmitPresentationRequestDTO.builder()
+                .selectedCredentials(SelectedCredentials.ofStrings(List.of("mdoc-cred-1")))
+                .build();
+
+        Map<String, List<String>> result = (Map<String, List<String>>) method.invoke(
+                walletPresentationService, request, sessionData, Map.of());
+
+        assertEquals(List.of("$['org.iso.18013.5.1']['given_name']", "$['org.iso.18013.5.1']['age_over_18']"),
+                result.get("mdoc-cred-1"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void should_keepExplicitSelection_when_peMdocSelectionIsGiven() throws Exception {
+        Method method = WalletPresentationServiceImpl.class.getDeclaredMethod(
+                "resolveSubmissionSdClaims", SubmitPresentationRequestDTO.class,
+                VerifiablePresentationSessionData.class, Map.class);
+        method.setAccessible(true);
+
+        Fields givenNameField = new Fields(
+                List.of("$['org.iso.18013.5.1']['given_name']"), null, null, null, null, null);
+        Map<String, Map<String, List<String>>> mdocFormat = Map.of("mso_mdoc", Map.of("alg", List.of("ES256")));
+        InputDescriptor mdlDescriptor = new InputDescriptor(
+                "org.iso.18013.5.1.mDL", "", "", mdocFormat, new Constraints(List.of(givenNameField), null));
+        AuthorizationPresentationExchangeRequest peRequest = new AuthorizationPresentationExchangeRequest(
+                "client-id", "vp_token", "direct_post", "https://test-responseUri", "https://response-uri",
+                "mock-nonce", null, "mock-state",
+                new PresentationDefinition("pd-mdl", List.of(mdlDescriptor), null, "", mdocFormat), null);
+
+        DecryptedCredentialDTO mdocDto = DecryptedCredentialDTO.builder()
+                .id("mdoc-cred-1")
+                .identifier("org.iso.18013.5.1.mDL")
+                .credential(VCCredentialResponse.builder()
+                        .format(CredentialFormat.MSO_MDOC.getFormat())
+                        .credential("raw-mdoc")
+                        .build())
+                .build();
+        VerifiablePresentationSessionData sessionData = new VerifiablePresentationSessionData();
+        sessionData.setMatchingCredentials(List.of(mdocDto));
+        sessionData.setParsedAuthorizationRequest(peRequest);
+
+        SubmitPresentationRequestDTO request = SubmitPresentationRequestDTO.builder()
+                .selectedCredentials(SelectedCredentials.ofStrings(List.of("mdoc-cred-1")))
+                .selectedSdClaims(Map.of("mdoc-cred-1", List.of("org.iso.18013.5.1.family_name")))
+                .build();
+
+        Map<String, List<String>> result = (Map<String, List<String>>) method.invoke(
+                walletPresentationService, request, sessionData, Map.of());
+
+        assertEquals(List.of("org.iso.18013.5.1.family_name"), result.get("mdoc-cred-1"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void should_keepEmptySelection_when_peMdocSelectionIsEmpty() throws Exception {
+        Method method = WalletPresentationServiceImpl.class.getDeclaredMethod(
+                "resolveSubmissionSdClaims", SubmitPresentationRequestDTO.class,
+                VerifiablePresentationSessionData.class, Map.class);
+        method.setAccessible(true);
+
+        Fields familyNameField = new Fields(
+                List.of("$['org.iso.18013.5.1']['family_name']"), null, null, null, null, null);
+        Map<String, Map<String, List<String>>> mdocFormat = Map.of("mso_mdoc", Map.of("alg", List.of("ES256")));
+        InputDescriptor mdlDescriptor = new InputDescriptor(
+                "org.iso.18013.5.1.mDL", "", "", mdocFormat, new Constraints(List.of(familyNameField), null));
+        AuthorizationPresentationExchangeRequest peRequest = new AuthorizationPresentationExchangeRequest(
+                "client-id", "vp_token", "direct_post", "https://test-responseUri", "https://response-uri",
+                "mock-nonce", null, "mock-state",
+                new PresentationDefinition("pd-mdl", List.of(mdlDescriptor), null, "", mdocFormat), null);
+
+        DecryptedCredentialDTO mdocDto = DecryptedCredentialDTO.builder()
+                .id("mdoc-cred-1")
+                .identifier("org.iso.18013.5.1.mDL")
+                .credential(VCCredentialResponse.builder()
+                        .format(CredentialFormat.MSO_MDOC.getFormat())
+                        .credential("raw-mdoc")
+                        .build())
+                .build();
+        VerifiablePresentationSessionData sessionData = new VerifiablePresentationSessionData();
+        sessionData.setMatchingCredentials(List.of(mdocDto));
+        sessionData.setParsedAuthorizationRequest(peRequest);
+
+        SubmitPresentationRequestDTO request = SubmitPresentationRequestDTO.builder()
+                .selectedCredentials(SelectedCredentials.ofStrings(List.of("mdoc-cred-1")))
+                .selectedSdClaims(Map.of("mdoc-cred-1", List.of()))
+                .build();
+
+        Map<String, List<String>> result = (Map<String, List<String>>) method.invoke(
+                walletPresentationService, request, sessionData, Map.of());
+
+        assertNull(result);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void should_discloseOnlyFirstHeldPathAlternative_when_peFieldHasSeveralPaths() throws Exception {
+        Map<String, List<String>> result = resolvePeMdocClaimsForHeldElements(
+                List.of("given_name", "given_name_national_character"));
+
+        assertEquals(List.of("$['org.iso.18013.5.1']['given_name']"), result.get("mdoc-cred-1"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void should_discloseNextPathAlternative_when_credentialLacksTheFirstOne() throws Exception {
+        Map<String, List<String>> result = resolvePeMdocClaimsForHeldElements(
+                List.of("given_name_national_character"));
+
+        assertEquals(List.of("$['org.iso.18013.5.1']['given_name_national_character']"), result.get("mdoc-cred-1"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, List<String>> resolvePeMdocClaimsForHeldElements(List<String> heldElements) throws Exception {
+        Method method = WalletPresentationServiceImpl.class.getDeclaredMethod(
+                "resolveSubmissionSdClaims", SubmitPresentationRequestDTO.class,
+                VerifiablePresentationSessionData.class, Map.class);
+        method.setAccessible(true);
+
+        Fields givenNameField = new Fields(
+                List.of("$['org.iso.18013.5.1']['given_name']",
+                        "$['org.iso.18013.5.1']['given_name_national_character']"),
+                null, null, null, null, null);
+        Map<String, Map<String, List<String>>> mdocFormat = Map.of("mso_mdoc", Map.of("alg", List.of("ES256")));
+        InputDescriptor mdlDescriptor = new InputDescriptor(
+                "org.iso.18013.5.1.mDL", "", "", mdocFormat, new Constraints(List.of(givenNameField), null));
+        AuthorizationPresentationExchangeRequest peRequest = new AuthorizationPresentationExchangeRequest(
+                "client-id", "vp_token", "direct_post", "https://test-responseUri", "https://response-uri",
+                "mock-nonce", null, "mock-state",
+                new PresentationDefinition("pd-mdl", List.of(mdlDescriptor), null, "", mdocFormat), null);
+
+        DecryptedCredentialDTO mdocDto = DecryptedCredentialDTO.builder()
+                .id("mdoc-cred-1")
+                .identifier("org.iso.18013.5.1.mDL")
+                .credential(VCCredentialResponse.builder()
+                        .format(CredentialFormat.MSO_MDOC.getFormat())
+                        .credential("raw-mdoc")
+                        .build())
+                .build();
+        VerifiablePresentationSessionData peSessionData = new VerifiablePresentationSessionData();
+        peSessionData.setMatchingCredentials(List.of(mdocDto));
+        peSessionData.setParsedAuthorizationRequest(peRequest);
+
+        Map<String, Object> elements = new LinkedHashMap<>();
+        heldElements.forEach(element -> elements.put(element, "value"));
+        Map<String, Object> allProps = new HashMap<>();
+        allProps.put("sdClaimValues", Map.of("org.iso.18013.5.1", elements));
+        when(credentialFormatHandlerFactory.getHandler(CredentialFormat.MSO_MDOC.getFormat()))
+                .thenReturn(credentialFormatHandler);
+        doReturn(allProps).when(credentialFormatHandler).extractAllCredentialProperties(any());
+
+        SubmitPresentationRequestDTO request = SubmitPresentationRequestDTO.builder()
+                .selectedCredentials(SelectedCredentials.ofStrings(List.of("mdoc-cred-1")))
+                .build();
+
+        return (Map<String, List<String>>) method.invoke(walletPresentationService, request, peSessionData, Map.of());
+    }
+
+    @Test
+    public void should_keepIndexedSdJwtClaim_when_queryPathUsesArrayWildcard() throws Exception {
+        String credentialId = "d0b504e8-adaf-4df1-9ba0-2d2a5c52e519";
+        String queryId = "degree-proof";
+        DcqlCredentialSelection selection = DcqlCredentialSelection.builder()
+                .queryId(queryId)
+                .selectedCredentialIds(List.of(credentialId))
+                .build();
+        SubmitPresentationRequestDTO dcqlRequest = SubmitPresentationRequestDTO.builder()
+                .selectedCredentials(SelectedCredentials.ofDcql(List.of(selection)))
+                .selectedSdClaims(Map.of(credentialId, List.of("$.degrees[0].type")))
+                .build();
+        io.mosip.openID4VP.dcql.query.CredentialQuery degreeQuery =
+                new io.mosip.openID4VP.dcql.query.CredentialQuery(
+                        queryId, CredentialFormat.DC_SD_JWT.getFormat(), false, Map.of(), false,
+                        List.of(new io.mosip.openID4VP.dcql.query.ClaimsQuery(
+                                "degree-type", java.util.Arrays.asList("degrees", null, "type"), null)),
+                        null);
+        Map<String, Object> sdClaims = new LinkedHashMap<>();
+        sdClaims.put("degrees[0].type", List.of("degreeTypeDiscB64"));
+        sdClaims.put("dateOfBirth", List.of("dobDiscB64"));
+
+        Map<String, List<io.mosip.openID4VP.wallet.Credential>> credentialMap = submitDcqlSdJwt(
+                credentialId, "header.payload.sig~degreeTypeDiscB64~dobDiscB64~", sdClaims,
+                dcqlRequest, List.of(degreeQuery));
+
+        assertEquals("header.payload.sig~degreeTypeDiscB64~", credentialMap.get(queryId).get(0).getData());
+    }
+
+    @Test
+    public void should_discloseNothingForQuery_when_itsOwnSelectionIsEmptyAndAnotherQuerySelectsTheClaim()
+            throws Exception {
+        String credentialId = "d0b504e8-adaf-4df1-9ba0-2d2a5c52e519";
+        String firstQueryId = "dob-proof-1";
+        String secondQueryId = "dob-proof-2";
+        DcqlCredentialSelection emptySelection = DcqlCredentialSelection.builder()
+                .queryId(firstQueryId)
+                .selectedCredentialIds(List.of(credentialId))
+                .selectedSdClaims(Map.of(credentialId, List.of()))
+                .build();
+        DcqlCredentialSelection dobSelection = DcqlCredentialSelection.builder()
+                .queryId(secondQueryId)
+                .selectedCredentialIds(List.of(credentialId))
+                .selectedSdClaims(Map.of(credentialId, List.of("$.dateOfBirth")))
+                .build();
+        SubmitPresentationRequestDTO dcqlRequest = SubmitPresentationRequestDTO.builder()
+                .selectedCredentials(SelectedCredentials.ofDcql(List.of(emptySelection, dobSelection)))
+                .build();
+        io.mosip.openID4VP.dcql.query.ClaimsQuery dobClaim =
+                new io.mosip.openID4VP.dcql.query.ClaimsQuery("date-of-birth", List.of("dateOfBirth"), null);
+        io.mosip.openID4VP.dcql.query.CredentialQuery firstQuery =
+                new io.mosip.openID4VP.dcql.query.CredentialQuery(
+                        firstQueryId, CredentialFormat.DC_SD_JWT.getFormat(), false, Map.of(), false,
+                        List.of(dobClaim), null);
+        io.mosip.openID4VP.dcql.query.CredentialQuery secondQuery =
+                new io.mosip.openID4VP.dcql.query.CredentialQuery(
+                        secondQueryId, CredentialFormat.DC_SD_JWT.getFormat(), false, Map.of(), false,
+                        List.of(dobClaim), null);
+        Map<String, Object> sdClaims = new LinkedHashMap<>();
+        sdClaims.put("dateOfBirth", List.of("dobDiscB64"));
+
+        Map<String, List<io.mosip.openID4VP.wallet.Credential>> credentialMap = submitDcqlSdJwt(
+                credentialId, "header.payload.sig~dobDiscB64~", sdClaims,
+                dcqlRequest, List.of(firstQuery, secondQuery));
+
+        assertEquals("header.payload.sig~", credentialMap.get(firstQueryId).get(0).getData());
+        assertEquals("header.payload.sig~dobDiscB64~", credentialMap.get(secondQueryId).get(0).getData());
+    }
+
+    /**
+     * Submits a DCQL request for one SD-JWT credential through {@code submitPresentation} and
+     * returns the credential map handed to {@code constructUnsignedVPToken}.
+     */
+    private Map<String, List<io.mosip.openID4VP.wallet.Credential>> submitDcqlSdJwt(
+            String credentialId, String sdJwt, Map<String, Object> sdClaims,
+            SubmitPresentationRequestDTO dcqlRequest,
+            List<io.mosip.openID4VP.dcql.query.CredentialQuery> credentialQueries) throws Exception {
+        vcCredentialResponse = VCCredentialResponse.builder()
+                .format(CredentialFormat.DC_SD_JWT.getFormat())
+                .credential(sdJwt)
+                .build();
+        credentialDTO = DecryptedCredentialDTO.builder()
+                .id(credentialId)
+                .identifier(credentialQueries.get(0).getId())
+                .credential(vcCredentialResponse)
+                .build();
+        sessionData.setMatchingCredentials(List.of(credentialDTO));
+        when(walletCredentialService.getDecryptedCredentials(anyString(), anyString()))
+                .thenReturn(List.of(credentialDTO));
+
+        io.mosip.openID4VP.dcql.query.DCQLQuery dcqlQuery =
+                mock(io.mosip.openID4VP.dcql.query.DCQLQuery.class);
+        when(dcqlQuery.getCredentials()).thenReturn(credentialQueries);
+        when(dcqlQuery.getCredentialSets()).thenReturn(null);
+
+        Map<String, Object> allProps = new HashMap<>();
+        allProps.put("sdClaims", sdClaims);
+        allProps.put("publicClaims", Map.of("vct", "TestCredential"));
+        when(credentialFormatHandlerFactory.getHandler(CredentialFormat.DC_SD_JWT.getFormat()))
+                .thenReturn(credentialFormatHandler);
+        doReturn(allProps).when(credentialFormatHandler).extractAllCredentialProperties(any());
+
+        stubOpenId4VpCreate(mockOpenID4VP);
+        when(mockDcqlAuthorizationRequest.getDcqlQuery()).thenReturn(dcqlQuery);
+        when(keyPairService.getKeyPairFromDB(anyString(), anyString(), any(SigningAlgorithm.class))).thenReturn(keyPair);
+        List<UnsignedVPToken> unsignedTokens = List.of(mockSdJwtUnsignedToken());
+        when(mockOpenID4VP.constructUnsignedVPToken(anyMap())).thenReturn(unsignedTokens);
+
+        VerifierResponse verifierResponse = mock(VerifierResponse.class);
+        when(verifierResponse.getStatusCode()).thenReturn(200);
+        when(verifierResponse.getRedirectUri()).thenReturn("https://verifier.com/success");
+        when(mockOpenID4VP.sendVPResponseToVerifier(any())).thenReturn(verifierResponse);
+
+        try (MockedStatic<SigningKeyUtil> jwtUtilMock = mockStatic(SigningKeyUtil.class);
+             MockedStatic<UrlParameterUtils> urlUtilMock = mockStatic(UrlParameterUtils.class)) {
+
+            jwtUtilMock.when(() -> SigningKeyUtil.generateJwk(any(), any())).thenReturn(jwk);
+            jwtUtilMock.when(() -> SigningKeyUtil.createSigner(any(), any())).thenReturn(jwsSigner);
+            urlUtilMock.when(() -> UrlParameterUtils.extractQueryParameter(anyString(), anyString()))
+                    .thenReturn("test-client");
+            when(jwsSigner.sign(any(JWSHeader.class), any(byte[].class))).thenReturn(Base64URL.encode("signature"));
+            when(objectMapper.writeValueAsString(any())).thenReturn("{\"selectedCredentials\":[]}");
+
+            walletPresentationService.submitPresentation(
+                    sessionData, walletId, presentationId, dcqlRequest, base64Key);
+
+            @SuppressWarnings("unchecked")
+            ArgumentCaptor<Map<String, List<io.mosip.openID4VP.wallet.Credential>>> mapCaptor =
+                    ArgumentCaptor.forClass(Map.class);
+            verify(mockOpenID4VP).constructUnsignedVPToken(mapCaptor.capture());
+            return mapCaptor.getValue();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, List<String>> invokeScopeSdClaimsToQuery(
+            Map<String, List<String>> selected, String credentialId, CredentialQuery query, String format) throws Exception {
+        Method method = WalletPresentationServiceImpl.class.getDeclaredMethod(
+                "scopeSdClaimsToQuery", Map.class, String.class, CredentialQuery.class, DecryptedCredentialDTO.class);
+        method.setAccessible(true);
+        DecryptedCredentialDTO dto = DecryptedCredentialDTO.builder()
+                .id(credentialId)
+                .credential(VCCredentialResponse.builder().format(format).credential("raw").build())
+                .build();
+        return (Map<String, List<String>>) method.invoke(walletPresentationService, selected, credentialId, query, dto);
+    }
+
+    private CredentialQuery dcqlQuery(String id, String format, List<?>... paths) {
+        List<ClaimsQuery> claims = new ArrayList<>();
+        for (List<?> path : paths) {
+            claims.add(new ClaimsQuery("claim-" + claims.size(), path, null));
+        }
+        return new CredentialQuery(id, format, false, Map.of(), false, claims, null);
+    }
+
+    @Test
+    public void should_keepOnlyQueryClaims_when_scopingSdJwtSelection() throws Exception {
+        Map<String, List<String>> selected = Map.of("cred-1", List.of("dateOfBirth", "$.region"));
+
+        Map<String, List<String>> dob = invokeScopeSdClaimsToQuery(selected, "cred-1",
+                dcqlQuery("dob_q", "dc+sd-jwt", List.of("dateOfBirth")), "dc+sd-jwt");
+        Map<String, List<String>> region = invokeScopeSdClaimsToQuery(selected, "cred-1",
+                dcqlQuery("region_q", "dc+sd-jwt", List.of("region")), "dc+sd-jwt");
+
+        assertEquals(List.of("dateOfBirth"), dob.get("cred-1"));
+        assertEquals(List.of("$.region"), region.get("cred-1"));
+    }
+
+    @Test
+    public void should_keepNestedClaims_when_requestedPathIsTheirParent() throws Exception {
+        Map<String, List<String>> selected = Map.of("cred-1", List.of("address.city", "addressLine1"));
+
+        Map<String, List<String>> result = invokeScopeSdClaimsToQuery(selected, "cred-1",
+                dcqlQuery("q", "dc+sd-jwt", List.of("address")), "dc+sd-jwt");
+
+        assertEquals(List.of("address.city"), result.get("cred-1"));
+    }
+
+    @Test
+    public void should_keepOnlyQueryClaims_when_scopingMdocSelection() throws Exception {
+        String familyName = "$['org.iso.18013.5.1']['family_name']";
+        String givenName = "$['org.iso.18013.5.1']['given_name']";
+        Map<String, List<String>> selected = Map.of("mdoc-1", List.of(familyName, givenName));
+
+        Map<String, List<String>> family = invokeScopeSdClaimsToQuery(selected, "mdoc-1",
+                dcqlQuery("family", "mso_mdoc", List.of("org.iso.18013.5.1", "family_name")), "mso_mdoc");
+        Map<String, List<String>> given = invokeScopeSdClaimsToQuery(selected, "mdoc-1",
+                dcqlQuery("given", "mso_mdoc", List.of("org.iso.18013.5.1", "given_name")), "mso_mdoc");
+
+        assertEquals(List.of(familyName), family.get("mdoc-1"));
+        assertEquals(List.of(givenName), given.get("mdoc-1"));
+    }
+
+    @Test
+    public void should_returnEmptySelection_when_queryAsksForNoneOfTheSelectedClaims() throws Exception {
+        Map<String, List<String>> selected = Map.of("cred-1", List.of("dateOfBirth"));
+
+        Map<String, List<String>> result = invokeScopeSdClaimsToQuery(selected, "cred-1",
+                dcqlQuery("email_q", "dc+sd-jwt", List.of("email")), "dc+sd-jwt");
+
+        assertEquals(List.of(), result.get("cred-1"));
+    }
+
+    @Test
+    public void should_leaveSelectionUnchanged_when_queryHasNoClaims() throws Exception {
+        Map<String, List<String>> selected = Map.of("cred-1", List.of("dateOfBirth"));
+
+        Map<String, List<String>> result = invokeScopeSdClaimsToQuery(selected, "cred-1",
+                dcqlQuery("q", "dc+sd-jwt"), "dc+sd-jwt");
+
+        assertSame(selected, result);
+    }
+
+    @Test
+    public void should_leaveSelectionNull_when_noSelectionIsGiven() throws Exception {
+        Map<String, List<String>> result = invokeScopeSdClaimsToQuery(null, "cred-1",
+                dcqlQuery("q", "dc+sd-jwt", List.of("email")), "dc+sd-jwt");
+
+        assertNull(result);
     }
 
 }
