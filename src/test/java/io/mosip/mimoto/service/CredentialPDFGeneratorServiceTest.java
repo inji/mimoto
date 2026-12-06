@@ -24,6 +24,7 @@ import io.mosip.mimoto.service.impl.PresentationServiceImpl;
 import io.mosip.mimoto.service.impl.VcSdJwtCredentialFormatHandler;
 import io.mosip.mimoto.util.SvgFixerUtil;
 import io.mosip.mimoto.util.Utilities;
+import io.mosip.mimoto.util.mdoc.MdocDisplayModelBuilder;
 import io.mosip.pixelpass.PixelPass;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -59,6 +60,7 @@ class CredentialPDFGeneratorServiceTest {
     @Mock private PixelPass pixelPass;
     @Mock private SvgFixerUtil svgFixerUtil;
     @Mock private InjiVcRenderer injiVcRenderer;
+    @Mock private MdocDisplayModelBuilder mdocDisplayModelBuilder;
     @Spy private CredentialStatusDisplayConfig credentialStatusDisplayConfig = new CredentialStatusDisplayConfig();
     @Mock
     private CredentialFormatHandlerFactory credentialFormatHandlerFactory;
@@ -86,6 +88,8 @@ class CredentialPDFGeneratorServiceTest {
                 "image,face,photo,picture,portrait");
         lenient().when(presentationService.constructDcqlQuery(any()))
                 .thenReturn(Map.of("credentials", List.of(Map.of("id", "cred1", "format", "ldp_vc"))));
+        lenient().when(mdocDisplayModelBuilder.resolveTemplateUrlForCredential(anyString()))
+                .thenReturn(Optional.empty());
 
         setupTestData();
     }
@@ -965,7 +969,7 @@ class CredentialPDFGeneratorServiceTest {
 
     @Test
     void testFormatValueWithMap_AtValue() throws Exception {
-        CredentialPDFGeneratorService service = new CredentialPDFGeneratorService(objectMapper, presentationService, utilities, pixelPass, credentialFormatHandlerFactory, injiVcRenderer, svgFixerUtil, credentialStatusDisplayConfig );
+        CredentialPDFGeneratorService service = new CredentialPDFGeneratorService(objectMapper, presentationService, utilities, pixelPass, credentialFormatHandlerFactory, injiVcRenderer, svgFixerUtil, credentialStatusDisplayConfig, mdocDisplayModelBuilder);
         Method formatValueMethod = CredentialPDFGeneratorService.class.getDeclaredMethod("formatValue", Object.class, String.class);
         formatValueMethod.setAccessible(true);
 
@@ -979,7 +983,7 @@ class CredentialPDFGeneratorServiceTest {
 
     @Test
     void testFormatValueWithMap_Value() throws Exception {
-        CredentialPDFGeneratorService service = new CredentialPDFGeneratorService(objectMapper, presentationService, utilities, pixelPass, credentialFormatHandlerFactory, injiVcRenderer, svgFixerUtil, credentialStatusDisplayConfig );
+        CredentialPDFGeneratorService service = new CredentialPDFGeneratorService(objectMapper, presentationService, utilities, pixelPass, credentialFormatHandlerFactory, injiVcRenderer, svgFixerUtil, credentialStatusDisplayConfig, mdocDisplayModelBuilder);
         Method formatValueMethod = CredentialPDFGeneratorService.class.getDeclaredMethod("formatValue", Object.class, String.class);
         formatValueMethod.setAccessible(true);
 
@@ -993,7 +997,7 @@ class CredentialPDFGeneratorServiceTest {
 
     @Test
     void testFormatValueWithListOfMaps_AtLanguageAndAtValue() throws Exception {
-        CredentialPDFGeneratorService service = new CredentialPDFGeneratorService(objectMapper, presentationService, utilities, pixelPass, credentialFormatHandlerFactory, injiVcRenderer, svgFixerUtil, credentialStatusDisplayConfig );
+        CredentialPDFGeneratorService service = new CredentialPDFGeneratorService(objectMapper, presentationService, utilities, pixelPass, credentialFormatHandlerFactory, injiVcRenderer, svgFixerUtil, credentialStatusDisplayConfig, mdocDisplayModelBuilder);
         Method formatValueMethod = CredentialPDFGeneratorService.class.getDeclaredMethod("formatValue", Object.class, String.class);
         formatValueMethod.setAccessible(true);
 
@@ -1002,7 +1006,7 @@ class CredentialPDFGeneratorServiceTest {
         mapEn.put(LdpVcV2Constants.LANGUAGE, "en");
 
         Map<String, String> mapFr = new HashMap<>();
-        mapFr.put(LdpVcV2Constants.VALUE, "Ferme Vallée Verte");
+        mapFr.put(LdpVcV2Constants.VALUE, "Ferme Vallee Verte");
         mapFr.put(LdpVcV2Constants.LANGUAGE, "fr");
 
         Map<String, String> mapFil = new HashMap<>();
@@ -1018,7 +1022,7 @@ class CredentialPDFGeneratorServiceTest {
         String resultNullLang = (String) formatValueMethod.invoke(service, value, null); // null language, should return empty string
 
         assertEquals("Green Valley Farm", resultEn);
-        assertEquals("Ferme Vallée Verte", resultFr);
+        assertEquals("Ferme Vallee Verte", resultFr);
         assertEquals("Bukid sa Luntiang Lambak", resultFil);
         assertEquals("", resultNoMatchingLang);
         assertEquals("", resultNullLang);
@@ -1026,7 +1030,7 @@ class CredentialPDFGeneratorServiceTest {
 
     @Test
     void testFormatValueWithListOfMaps_LanguageAndValue() throws Exception {
-        CredentialPDFGeneratorService service = new CredentialPDFGeneratorService(objectMapper, presentationService, utilities, pixelPass, credentialFormatHandlerFactory, injiVcRenderer, svgFixerUtil, credentialStatusDisplayConfig );
+        CredentialPDFGeneratorService service = new CredentialPDFGeneratorService(objectMapper, presentationService, utilities, pixelPass, credentialFormatHandlerFactory, injiVcRenderer, svgFixerUtil, credentialStatusDisplayConfig, mdocDisplayModelBuilder);
         Method formatValueMethod = CredentialPDFGeneratorService.class.getDeclaredMethod("formatValue", Object.class, String.class);
         formatValueMethod.setAccessible(true);
 
@@ -1035,7 +1039,7 @@ class CredentialPDFGeneratorServiceTest {
         mapEn.put(SdJwtVcConstants.LANGUAGE, "en");
 
         Map<String, String> mapFr = new HashMap<>();
-        mapFr.put(SdJwtVcConstants.VALUE, "Ferme Vallée Verte");
+        mapFr.put(SdJwtVcConstants.VALUE, "Ferme Vallee Verte");
         mapFr.put(SdJwtVcConstants.LANGUAGE, "fr");
 
         Map<String, String> mapFil = new HashMap<>();
@@ -1051,7 +1055,7 @@ class CredentialPDFGeneratorServiceTest {
         String resultNullLang = (String) formatValueMethod.invoke(service, value, null); // null language, should return empty string
 
         assertEquals("Green Valley Farm", resultEn);
-        assertEquals("Ferme Vallée Verte", resultFr);
+        assertEquals("Ferme Vallee Verte", resultFr);
         assertEquals("Bukid sa Luntiang Lambak", resultFil);
         assertEquals("", resultNoMatchingLang);
         assertEquals("", resultNullLang);
@@ -1059,7 +1063,7 @@ class CredentialPDFGeneratorServiceTest {
 
     @Test
     void testFormatValueWithListOfMaps_langAndValue() throws Exception {
-        CredentialPDFGeneratorService service = new CredentialPDFGeneratorService(objectMapper, presentationService, utilities, pixelPass, credentialFormatHandlerFactory, injiVcRenderer, svgFixerUtil, credentialStatusDisplayConfig );
+        CredentialPDFGeneratorService service = new CredentialPDFGeneratorService(objectMapper, presentationService, utilities, pixelPass, credentialFormatHandlerFactory, injiVcRenderer, svgFixerUtil, credentialStatusDisplayConfig, mdocDisplayModelBuilder);
         Method formatValueMethod = CredentialPDFGeneratorService.class.getDeclaredMethod("formatValue", Object.class, String.class);
         formatValueMethod.setAccessible(true);
 
@@ -1068,7 +1072,7 @@ class CredentialPDFGeneratorServiceTest {
         mapEn.put(LdpVcV1Constants.LANGUAGE, "en");
 
         Map<String, String> mapFr = new HashMap<>();
-        mapFr.put(LdpVcV1Constants.VALUE, "Ferme Vallée Verte");
+        mapFr.put(LdpVcV1Constants.VALUE, "Ferme Vallee Verte");
         mapFr.put(LdpVcV1Constants.LANGUAGE, "fr");
 
         Map<String, String> mapFil = new HashMap<>();
@@ -1084,7 +1088,7 @@ class CredentialPDFGeneratorServiceTest {
         String resultNullLang = (String) formatValueMethod.invoke(service, value, null); // null language, should return empty string
 
         assertEquals("Green Valley Farm", resultEn);
-        assertEquals("Ferme Vallée Verte", resultFr);
+        assertEquals("Ferme Vallee Verte", resultFr);
         assertEquals("Bukid sa Luntiang Lambak", resultFil);
         assertEquals("", resultNoMatchingLang);
         assertEquals("", resultNullLang);
@@ -2256,8 +2260,7 @@ class CredentialPDFGeneratorServiceTest {
             credentialFormatHandlerFactory,
             injiVcRenderer,
             svgFixerUtil,
-            credentialStatusDisplayConfig
-        );
+            credentialStatusDisplayConfig, mdocDisplayModelBuilder);
         Method formatValueMethod = CredentialPDFGeneratorService.class.getDeclaredMethod("formatValue", Object.class, String.class);
         formatValueMethod.setAccessible(true);
 
@@ -2278,8 +2281,7 @@ class CredentialPDFGeneratorServiceTest {
             credentialFormatHandlerFactory,
             injiVcRenderer,
             svgFixerUtil,
-            credentialStatusDisplayConfig
-        );
+            credentialStatusDisplayConfig, mdocDisplayModelBuilder);
         Method formatValueMethod = CredentialPDFGeneratorService.class.getDeclaredMethod("formatValue", Object.class, String.class);
         formatValueMethod.setAccessible(true);
 
@@ -2304,8 +2306,7 @@ class CredentialPDFGeneratorServiceTest {
             credentialFormatHandlerFactory,
             injiVcRenderer,
             svgFixerUtil,
-            credentialStatusDisplayConfig
-        );
+            credentialStatusDisplayConfig, mdocDisplayModelBuilder);
         Method formatValueMethod = CredentialPDFGeneratorService.class.getDeclaredMethod("formatValue", Object.class, String.class);
         formatValueMethod.setAccessible(true);
 
@@ -2329,8 +2330,7 @@ class CredentialPDFGeneratorServiceTest {
             credentialFormatHandlerFactory,
             injiVcRenderer,
             svgFixerUtil,
-            credentialStatusDisplayConfig
-        );
+            credentialStatusDisplayConfig, mdocDisplayModelBuilder);
         Method formatValueMethod = CredentialPDFGeneratorService.class.getDeclaredMethod("formatValue", Object.class, String.class);
         formatValueMethod.setAccessible(true);
 
@@ -2475,5 +2475,67 @@ class CredentialPDFGeneratorServiceTest {
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), any(), anyString(), any());
+    }
+
+    @Test
+    void testMdocWithMappedTemplateUsesInjiVcRenderer() throws Exception {
+        String encodedMdoc = "encoded-mdoc-cbor";
+        String templateUrl = "https://inji.github.io/inji-config/mdoc/org.iso.18013.5.1.mDL.svg";
+        VCCredentialResponse mdocResponse = VCCredentialResponse.builder()
+                .format("mso_mdoc")
+                .credential(encodedMdoc)
+                .build();
+
+        when(mdocDisplayModelBuilder.resolveTemplateUrlForCredential(encodedMdoc))
+                .thenReturn(Optional.of(templateUrl));
+        when(mdocDisplayModelBuilder.buildDisplayModel(encodedMdoc, templateUrl))
+                .thenReturn(Map.of(
+                        "claims", Map.of(),
+                        "portraits", Map.of(),
+                        "signatures", Map.of(),
+                        "renderMethod", List.of(Map.of("template", Map.of("id", templateUrl)))
+                ));
+        when(objectMapper.writeValueAsString(any())).thenReturn("{\"claims\":{}}");
+        when(injiVcRenderer.generateCredentialDisplayContent(any(), any(), anyString(), any()))
+                .thenReturn(List.of("<svg></svg>"));
+        when(svgFixerUtil.addMissingOffsetToStopElements(anyString())).thenAnswer(inv -> inv.getArgument(0));
+        when(injiVcRenderer.convertSvgToPdf(anyList())).thenReturn("AQID");
+
+        ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
+                "mdl", mdocResponse, issuerDTO, credentialsSupportedResponse,
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+
+        assertNotNull(result);
+        verify(injiVcRenderer).generateCredentialDisplayContent(any(), any(), anyString(), any());
+        verify(injiVcRenderer).convertSvgToPdf(anyList());
+        verify(utilities, never()).getCredentialSupportedTemplateString(anyString(), anyString());
+    }
+
+    @Test
+    void testMdocWithUnknownDocTypeFallsBackToHtmlTemplate() throws Exception {
+        String encodedMdoc = "encoded-unknown-mdoc";
+        VCCredentialResponse mdocResponse = VCCredentialResponse.builder()
+                .format("mso_mdoc")
+                .credential(encodedMdoc)
+                .build();
+
+        when(mdocDisplayModelBuilder.resolveTemplateUrlForCredential(encodedMdoc))
+                .thenReturn(Optional.empty());
+        when(credentialFormatHandlerFactory.getHandler("mso_mdoc")).thenReturn(credentialFormatHandler);
+        when(credentialFormatHandler.extractCredentialClaims(any())).thenReturn(Map.of("family_name", "Doe"));
+        when(credentialFormatHandler.loadDisplayPropertiesFromWellknown(any(), any(), anyString()))
+                .thenReturn(new LinkedHashMap<>());
+        when(utilities.getCredentialSupportedTemplateString(anyString(), anyString()))
+                .thenReturn("<html><body>fallback</body></html>");
+        when(objectMapper.writeValueAsString(any())).thenReturn("{}");
+        when(presentationService.constructPresentationDefinition(any())).thenReturn(new PresentationDefinitionDTO());
+
+        ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
+                "mdl", mdocResponse, issuerDTO, credentialsSupportedResponse,
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+
+        assertNotNull(result);
+        verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), any(), anyString(), any());
+        verify(utilities).getCredentialSupportedTemplateString(anyString(), anyString());
     }
 }
