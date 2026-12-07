@@ -49,6 +49,7 @@ import static io.mosip.mimoto.constant.LdpVcV2Constants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -2509,6 +2510,79 @@ class CredentialPDFGeneratorServiceTest {
         verify(injiVcRenderer).generateCredentialDisplayContent(any(), any(), anyString(), any());
         verify(injiVcRenderer).convertSvgToPdf(anyList());
         verify(utilities, never()).getCredentialSupportedTemplateString(anyString(), anyString());
+    }
+
+    @Test
+    void should_skipOnlineSharingQrAndStillGenerateSvgPdf_when_presentationRequestCannotBeBuiltForMdoc() throws Exception {
+        String encodedMdoc = "encoded-mdoc-cbor";
+        String templateUrl = "https://inji.github.io/inji-config/mdoc/org.iso.18013.5.1.mDL.svg";
+        VCCredentialResponse mdocResponse = VCCredentialResponse.builder()
+                .format("mso_mdoc")
+                .credential(encodedMdoc)
+                .build();
+        issuerDTO.setQr_code_type(QRCodeType.OnlineSharing);
+
+        when(mdocDisplayModelBuilder.resolveTemplateUrlForCredential(encodedMdoc))
+                .thenReturn(Optional.of(templateUrl));
+        when(mdocDisplayModelBuilder.buildDisplayModel(encodedMdoc, templateUrl))
+                .thenReturn(Map.of(
+                        "claims", Map.of(),
+                        "portraits", Map.of(),
+                        "signatures", Map.of(),
+                        "renderMethod", List.of(Map.of("template", Map.of("id", templateUrl)))
+                ));
+        when(objectMapper.writeValueAsString(any())).thenReturn("{\"claims\":{}}");
+        when(presentationService.constructPresentationDefinition(any()))
+                .thenThrow(new VPNotCreatedException(ErrorConstants.INVALID_REQUEST.getErrorMessage()));
+        when(injiVcRenderer.generateCredentialDisplayContent(any(), any(), anyString(), any()))
+                .thenReturn(List.of("<svg></svg>"));
+        when(svgFixerUtil.addMissingOffsetToStopElements(anyString())).thenAnswer(inv -> inv.getArgument(0));
+        when(injiVcRenderer.convertSvgToPdf(anyList())).thenReturn("AQID");
+
+        ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
+                "mdl", mdocResponse, issuerDTO, credentialsSupportedResponse,
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+
+        assertNotNull(result);
+        verify(injiVcRenderer).generateCredentialDisplayContent(any(), any(), eq("{\"claims\":{}}"), eq(""));
+        verify(injiVcRenderer).convertSvgToPdf(anyList());
+    }
+
+    @Test
+    void should_passOriginalCredentialQr_when_mdocSvgUsesEmbeddedVc() throws Exception {
+        String encodedMdoc = "encoded-mdoc-cbor";
+        String templateUrl = "https://inji.github.io/inji-config/mdoc/org.iso.18013.5.1.mDL.svg";
+        String embeddedQrPayload = "mdoc-embedded-qr-payload";
+        VCCredentialResponse mdocResponse = VCCredentialResponse.builder()
+                .format("mso_mdoc")
+                .credential(encodedMdoc)
+                .build();
+        issuerDTO.setQr_code_type(QRCodeType.EmbeddedVC);
+
+        when(mdocDisplayModelBuilder.resolveTemplateUrlForCredential(encodedMdoc))
+                .thenReturn(Optional.of(templateUrl));
+        when(mdocDisplayModelBuilder.buildDisplayModel(encodedMdoc, templateUrl))
+                .thenReturn(Map.of(
+                        "claims", Map.of(),
+                        "portraits", Map.of(),
+                        "signatures", Map.of(),
+                        "renderMethod", List.of(Map.of("template", Map.of("id", templateUrl)))
+                ));
+        when(objectMapper.writeValueAsString(any()))
+                .thenReturn("{\"claims\":{}}", "\"encoded-mdoc-cbor\"");
+        when(pixelPass.generateQRData(eq("\"encoded-mdoc-cbor\""), eq(""))).thenReturn(embeddedQrPayload);
+        when(injiVcRenderer.generateCredentialDisplayContent(any(), any(), anyString(), any()))
+                .thenReturn(List.of("<svg></svg>"));
+        when(svgFixerUtil.addMissingOffsetToStopElements(anyString())).thenAnswer(inv -> inv.getArgument(0));
+        when(injiVcRenderer.convertSvgToPdf(anyList())).thenReturn("AQID");
+
+        ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
+                "mdl", mdocResponse, issuerDTO, credentialsSupportedResponse,
+                "", "", "en", PdfCredentialStatus.of(List.of(), false));
+
+        assertNotNull(result);
+        verify(pixelPass).generateQRData(eq("\"encoded-mdoc-cbor\""), eq(""));
+        verify(injiVcRenderer).generateCredentialDisplayContent(any(), any(), anyString(), eq(embeddedQrPayload));
     }
 
     @Test

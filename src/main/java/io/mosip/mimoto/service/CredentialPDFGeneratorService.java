@@ -516,8 +516,8 @@ public class CredentialPDFGeneratorService {
     }
 
     /**
-     * Renders an mso_mdoc credential via hosted SVG Mustache templates (same display-model
-     * boundary as mobile Inji Wallet: InjiVcRenderer only accepts LDP_VC).
+     * Renders an mso_mdoc credential via hosted SVG Mustache templates.
+     * InjiVcRenderer only accepts LDP_VC, so a display model is passed instead of the raw mdoc.
      */
     private ByteArrayInputStream generatePdfUsingMdocSvgTemplate(
             VCCredentialResponse vcCredentialResponse,
@@ -543,7 +543,9 @@ public class CredentialPDFGeneratorService {
     }
 
     /**
-     * Shared SVG→PDF path: optional OnlineSharing QR, InjiVcRenderer Mustache render, SVG fixups, PDF convert.
+     * Shared SVG→PDF path: optional QR, InjiVcRenderer Mustache render, SVG fixups, PDF convert.
+     * Pass {@code ""} (never {@code null}) when QR should be omitted so the renderer does not
+     * auto-build a QR from {@code displayJson} (unsafe for mdoc display models).
      */
     private ByteArrayInputStream renderSvgJsonToPdf(
             String displayJson,
@@ -551,15 +553,7 @@ public class CredentialPDFGeneratorService {
             IssuerDTO issuerDTO,
             String dataShareUrl,
             String credentialLabel) throws Exception {
-        String qrCodeData = null;
-        if (QRCodeType.OnlineSharing.equals(issuerDTO.getQr_code_type())) {
-            qrCodeData = buildOnlineSharingQrData(vcCredentialResponse, dataShareUrl);
-            log.info("OnlineSharing SVG QR payload length: {}", qrCodeData.length());
-            if (qrCodeData.length() >= allowedQRDataSizeLimit) {
-                log.warn("OnlineSharing SVG QR payload exceeds allowed size limit {}. Skipping QR embedding.", allowedQRDataSizeLimit);
-                qrCodeData = null;
-            }
-        }
+        String qrCodeData = resolveSvgQrCodeData(vcCredentialResponse, issuerDTO, dataShareUrl);
 
         List<Object> generatedSvgObjects = injiVcRenderer.generateCredentialDisplayContent(
                 io.mosip.injivcrenderer.constants.CredentialFormat.LDP_VC, null, displayJson, qrCodeData);
@@ -578,6 +572,42 @@ public class CredentialPDFGeneratorService {
         String base64PdfContent = injiVcRenderer.convertSvgToPdf(svgStrings);
         byte[] decodedPdfBytes = Base64URL.from(base64PdfContent).decode();
         return new ByteArrayInputStream(decodedPdfBytes);
+    }
+
+    /**
+     * Builds QR payload for SVG templates. Same policy as HTML PDF: OnlineSharing OVP string,
+     * EmbeddedVC from the original credential (not display JSON), otherwise no QR.
+     */
+    private String resolveSvgQrCodeData(
+            VCCredentialResponse vcCredentialResponse,
+            IssuerDTO issuerDTO,
+            String dataShareUrl) throws JsonProcessingException {
+        if (QRCodeType.OnlineSharing.equals(issuerDTO.getQr_code_type())) {
+            try {
+                String qrCodeData = buildOnlineSharingQrData(vcCredentialResponse, dataShareUrl);
+                log.info("OnlineSharing SVG QR payload length: {}", qrCodeData.length());
+                if (qrCodeData.length() >= allowedQRDataSizeLimit) {
+                    log.warn("OnlineSharing SVG QR payload exceeds allowed size limit {}. Skipping QR embedding.", allowedQRDataSizeLimit);
+                    return "";
+                }
+                return qrCodeData;
+            } catch (VPNotCreatedException e) {
+                log.warn("Skipping OnlineSharing SVG QR: could not build a valid presentation request for format {}",
+                        vcCredentialResponse.getFormat());
+                return "";
+            }
+        }
+        if (QRCodeType.EmbeddedVC.equals(issuerDTO.getQr_code_type())) {
+            // QR from original credential; display JSON is only for Mustache placeholders
+            String qrCodeData = pixelPass.generateQRData(
+                    objectMapper.writeValueAsString(vcCredentialResponse.getCredential()), "");
+            if (qrCodeData.length() >= allowedQRDataSizeLimit) {
+                log.warn("EmbeddedVC SVG QR payload exceeds allowed size limit {}. Skipping QR embedding.", allowedQRDataSizeLimit);
+                return "";
+            }
+            return qrCodeData;
+        }
+        return "";
     }
 
     private Map<String, Object> enrichSubjectWithStatus(Object subjectPayload, String locale, PdfCredentialStatus pdfStatus) {

@@ -7,7 +7,6 @@ import java.util.Map;
 
 /**
  * Fills claim names templates read from names issuers actually send.
- * Port of inji-wallet {@code MdocIssuerAliases.ts}.
  */
 public final class MdocIssuerAliases {
 
@@ -80,7 +79,7 @@ public final class MdocIssuerAliases {
                 for (Map.Entry<String, Object> entry : sourceClaims.entrySet()) {
                     fillIfMissing(claims, templateNamespace, entry.getKey(), entry.getValue());
                 }
-                if (portraits.containsKey(spelling) && !portraits.containsKey(templateNamespace)) {
+                if (hasPortrait(portraits.get(spelling)) && !hasPortrait(portraits.get(templateNamespace))) {
                     portraits.put(templateNamespace, portraits.get(spelling));
                 }
             }

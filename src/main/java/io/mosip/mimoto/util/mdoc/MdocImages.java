@@ -6,6 +6,7 @@ import co.nstant.in.cbor.model.ByteString;
 import co.nstant.in.cbor.model.DataItem;
 import co.nstant.in.cbor.model.Map;
 import co.nstant.in.cbor.model.UnicodeString;
+import io.mosip.biometrics.util.CommonUtil;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.ByteArrayInputStream;
@@ -17,7 +18,6 @@ import java.util.List;
 /**
  * Image helpers for mdoc SVG display models, including CBOR recovery of portrait/signature bytes.
  * PixelPass CBOR→JSON corrupts byte strings; prefer original bytes from {@link #readOriginalMdoc}.
- * Mirrors inji-wallet {@code MdocImages.ts}.
  */
 @Slf4j
 public final class MdocImages {
@@ -83,10 +83,7 @@ public final class MdocImages {
     public record OriginalMdoc(String docType, OriginalImages images) {
     }
 
-    /**
-     * Recovers docType and portrait/signature bytes from the original CBOR.
-     * Same role as mobile {@code readOriginalMdoc}.
-     */
+    /** Recovers docType and portrait/signature bytes from the original CBOR. */
     public static OriginalMdoc readOriginalMdoc(String encodedMdoc) {
         try {
             String normalized = encodedMdoc.trim().replace('-', '+').replace('_', '/');
@@ -105,17 +102,30 @@ public final class MdocImages {
         }
     }
 
-    /** An image value as a JPEG/PNG data URI, or the empty image; never a remote URL or SVG. */
+    /**
+     * An image value as a JPEG/PNG data URI, or the empty image; never a remote URL or SVG.
+     * ISO/IEC 18013-5 allows JPEG and JPEG2000 for portrait/signature; JPEG2000 is converted to JPEG.
+     */
     public static String toImageDataUri(Object value) {
         byte[] bytes = toBytes(value);
         if (bytes == null || bytes.length == 0) {
             return EMPTY_IMAGE;
         }
         String mimeType = imageMimeType(bytes);
-        if (mimeType == null) {
-            return EMPTY_IMAGE;
+        if (mimeType != null) {
+            return "data:image/" + mimeType + ";base64," + Base64.getEncoder().encodeToString(bytes);
         }
-        return "data:image/" + mimeType + ";base64," + Base64.getEncoder().encodeToString(bytes);
+        if (isJpeg2000(bytes)) {
+            try {
+                byte[] jpegBytes = CommonUtil.convertJP2ToJPEGBytes(bytes);
+                if (jpegBytes != null && jpegBytes.length > 0 && "jpeg".equals(imageMimeType(jpegBytes))) {
+                    return "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(jpegBytes);
+                }
+            } catch (Exception e) {
+                log.warn("Failed to convert JPEG2000 mdoc image to JPEG: {}", e.getMessage());
+            }
+        }
+        return EMPTY_IMAGE;
     }
 
     static byte[] toBytes(Object value) {
@@ -281,5 +291,28 @@ public final class MdocImages {
             }
         }
         return null;
+    }
+
+    /**
+     * JPEG2000 file format ({@code jP  } signature box) or codestream ({@code SOC} {@code 0xFF4F}).
+     */
+    static boolean isJpeg2000(byte[] bytes) {
+        if (bytes == null || bytes.length < 2) {
+            return false;
+        }
+        // JPEG 2000 codestream: FF 4F
+        if ((bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0x4F) {
+            return true;
+        }
+        // JP2 file format: 00 00 00 0C 6A 50 20 20 ...
+        return bytes.length >= 8
+                && (bytes[0] & 0xFF) == 0x00
+                && (bytes[1] & 0xFF) == 0x00
+                && (bytes[2] & 0xFF) == 0x00
+                && (bytes[3] & 0xFF) == 0x0C
+                && (bytes[4] & 0xFF) == 0x6A
+                && (bytes[5] & 0xFF) == 0x50
+                && (bytes[6] & 0xFF) == 0x20
+                && (bytes[7] & 0xFF) == 0x20;
     }
 }

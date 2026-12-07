@@ -46,4 +46,19 @@ class MdocIssuerAliasesTest {
 
         assertEquals("P-1", claims.get("org.iso.23220.photoID.1").get("person_id"));
     }
+
+    @Test
+    void applyIssuerAliasesCopiesPortraitWhenTargetOnlyHasEmptyImage() {
+        Map<String, Map<String, Object>> claims = new LinkedHashMap<>();
+        claims.put("org.iso.23220.photoid.1", new LinkedHashMap<>());
+        claims.put("org.iso.23220.photoID.1", new LinkedHashMap<>());
+
+        Map<String, String> portraits = new LinkedHashMap<>();
+        portraits.put("org.iso.23220.photoid.1", "data:image/jpeg;base64,abc");
+        portraits.put("org.iso.23220.photoID.1", MdocImages.EMPTY_IMAGE);
+
+        MdocIssuerAliases.applyIssuerAliases(claims, portraits);
+
+        assertEquals("data:image/jpeg;base64,abc", portraits.get("org.iso.23220.photoID.1"));
+    }
 }

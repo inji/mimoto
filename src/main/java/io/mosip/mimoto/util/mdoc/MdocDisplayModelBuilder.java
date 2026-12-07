@@ -16,7 +16,7 @@ import java.util.Set;
 
 /**
  * Builds the InjiVcRenderer display model for mso_mdoc credentials.
- * Port of inji-wallet {@code createMdocDisplayModel} / {@code generateMdocDisplayContent}.
+ * Builds input for InjiVcRenderer Mustache SVG templates.
  * The model is not a VC and must never be stored, verified, exported, or shared as one.
  */
 @Slf4j
