@@ -1,4 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-  <circle cx="12" cy="12" r="12" fill="#5F6368"/>
-  <path d="M8 7h8l-3.2 5L16 17H8l3.2-5z" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"/>
+  <circle cx="12" cy="12" r="12" fill="#EAB308"/>
+  <!-- Pending loader: solid arc + trailing dots + center (white on amber) -->
+  <circle cx="12" cy="12" r="1.6" fill="#FFFFFF"/>
+  <path d="M12 5.2 A6.8 6.8 0 0 0 5.2 12 A6.8 6.8 0 0 0 12 18.8"
+        fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="17.6" cy="8.2" r="1.15" fill="#FFFFFF"/>
+  <circle cx="18.8" cy="12" r="1.15" fill="#FFFFFF"/>
+  <circle cx="17.6" cy="15.8" r="1.15" fill="#FFFFFF"/>
 </svg>

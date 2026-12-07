@@ -10,9 +10,14 @@ import java.util.List;
 public class PdfCredentialStatus {
     List<CredentialStatusCheck> statusChecks;
     Boolean expired;
+    boolean statusChecked;
 
     public static PdfCredentialStatus of(List<CredentialStatusCheck> statusChecks, Boolean expired) {
-        return new PdfCredentialStatus(statusChecks == null ? List.of() : statusChecks, expired);
+        return of(statusChecks, expired, true);
+    }
+
+    public static PdfCredentialStatus of(List<CredentialStatusCheck> statusChecks, Boolean expired, boolean statusChecked) {
+        return new PdfCredentialStatus(statusChecks == null ? List.of() : statusChecks, expired, statusChecked);
     }
 
     public CredentialDisplayStatus status() {
@@ -24,6 +29,9 @@ public class PdfCredentialStatus {
         }
         if (Boolean.TRUE.equals(expired)) {
             return CredentialDisplayStatus.EXPIRED;
+        }
+        if (!statusChecked) {
+            return CredentialDisplayStatus.PENDING;
         }
         return CredentialDisplayStatus.VALID;
     }

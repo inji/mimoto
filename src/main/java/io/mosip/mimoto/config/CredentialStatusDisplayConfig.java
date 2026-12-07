@@ -21,7 +21,7 @@ public class CredentialStatusDisplayConfig {
             case REVOKED -> "#C62828";
             case SUSPENDED -> "#7866DF";
             case EXPIRED -> "#E65100";
-            case PENDING -> "#5F6368";
+            case PENDING -> "#EAB308";
             case VALID -> "#2E7D32";
         };
     }

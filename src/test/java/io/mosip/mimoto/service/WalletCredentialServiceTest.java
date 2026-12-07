@@ -375,7 +375,9 @@ public class WalletCredentialServiceTest {
                 eq(null),
                 eq(locale),
                 eq(PdfCredentialStatus.of(
-                        verifiableCredential.getStatusChecks(), verifiableCredential.getExpired()))
+                        verifiableCredential.getStatusChecks(),
+                        verifiableCredential.getExpired(),
+                        verifiableCredential.getStatusLastCheckedAt() != null))
         );
     }
 

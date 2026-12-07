@@ -238,7 +238,7 @@ public class WalletCredentialServiceImpl implements WalletCredentialService {
                     dataShareUrl,
                     credentialValidity,
                     locale,
-                    PdfCredentialStatus.of(credential.getStatusChecks(), credential.getExpired())
+                    PdfCredentialStatus.of(credential.getStatusChecks(), credential.getExpired(), credential.getStatusLastCheckedAt() != null)
             );
 
             // Construct response
