@@ -59,12 +59,18 @@ public class OpenID4VPService {
 
     private final VerifierService verifierService;
 
-    // mosip.inji.* properties shared with mobile, e.g. openid4vpVerifierTrustAnchors
+    // mosip.inji.* properties shared with mobile, e.g. openid4vpVerifierTrustAnchors.
+    // Case-insensitive snapshot taken once at startup, as environment variables bind lower-cased keys
     private final Map<String, String> injiConfig;
 
     public OpenID4VPService(VerifierService verifierService, @Qualifier("injiConfig") Map<String, String> injiConfig) {
         this.verifierService = verifierService;
-        this.injiConfig = injiConfig;
+
+        Map<String, String> config = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        if (injiConfig != null) {
+            config.putAll(injiConfig);
+        }
+        this.injiConfig = Collections.unmodifiableMap(config);
     }
 
     public OpenID4VP create(String presentationId, List<Verifier> trustedVerifiers, boolean validateTrustedVerifier) {
@@ -95,14 +101,8 @@ public class OpenID4VPService {
         );
     }
 
-    // Case-insensitive: environment variables bind lower-cased keys
     private String getInjiConfigValue(String key) {
-        if (injiConfig == null) {
-            return null;
-        }
-        Map<String, String> config = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-        config.putAll(injiConfig);
-        return config.get(key);
+        return injiConfig.get(key);
     }
 
     /**
