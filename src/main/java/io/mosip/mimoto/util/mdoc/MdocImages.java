@@ -89,7 +89,7 @@ public final class MdocImages {
             String normalized = encodedMdoc.trim().replace('-', '+').replace('_', '/');
             int padding = (4 - (normalized.length() % 4)) % 4;
             byte[] cborBytes = Base64.getDecoder().decode(normalized + "=".repeat(padding));
-            DataItem document = decodeSingle(cborBytes);
+            DataItem document = selectDocument(decodeSingle(cborBytes));
             DataItem issuerSigned = readField(document, "issuerSigned");
             if (issuerSigned == null) {
                 issuerSigned = document;
@@ -100,6 +100,19 @@ public final class MdocImages {
             log.debug("Binary mdoc image recovery unavailable: {}", e.getMessage());
             return new OriginalMdoc(null, OriginalImages.empty());
         }
+    }
+
+    /** Prefer {@code documents[0]} (DeviceResponse) when present; otherwise the root credential. */
+    private static DataItem selectDocument(DataItem root) {
+        DataItem documents = readField(root, "documents");
+        if (documents instanceof Array docsArray) {
+            for (DataItem doc : docsArray.getDataItems()) {
+                if (doc instanceof Map) {
+                    return doc;
+                }
+            }
+        }
+        return root;
     }
 
     /**

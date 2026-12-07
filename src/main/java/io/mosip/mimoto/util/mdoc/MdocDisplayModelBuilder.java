@@ -100,7 +100,6 @@ public class MdocDisplayModelBuilder {
         }
     }
 
-    @SuppressWarnings("unchecked")
     private Map<String, List<Map<String, Object>>> decodeNameSpaces(String encodedMdoc) {
         try {
             Object decodedMdocJson = pixelPass.toJson(encodedMdoc);
@@ -108,10 +107,7 @@ public class MdocDisplayModelBuilder {
                 throw new IllegalArgumentException("PixelPass returned null for mdoc");
             }
             Map<String, Object> decodedMdocMap = objectMapper.readValue(decodedMdocJson.toString(), new TypeReference<>() {});
-            Object issuerSigned = decodedMdocMap.get(ISSUER_SIGNED);
-            Map<String, Object> nsHolder = issuerSigned instanceof Map<?, ?> map
-                    ? (Map<String, Object>) map
-                    : decodedMdocMap;
+            Map<String, Object> nsHolder = issuerSignedHolder(selectDocument(decodedMdocMap));
             Object nameSpacesObj = nsHolder.get(NAME_SPACES);
             if (!(nameSpacesObj instanceof Map<?, ?> nameSpacesMap)) {
                 throw new IllegalArgumentException("Mdoc display requires decoded namespaces");
@@ -222,37 +218,58 @@ public class MdocDisplayModelBuilder {
     }
 
     private static String readDocTypeFromDecodedJson(Map<String, Object> root) {
-        Object issuerAuth = root.get("issuerAuth");
-        if (issuerAuth instanceof List<?> list) {
-            for (Object element : list) {
-                if (element instanceof Map<?, ?> map && map.get(DOC_TYPE) != null) {
-                    return map.get(DOC_TYPE).toString();
-                }
-            }
-        }
-        Object docType = root.get(DOC_TYPE);
+        Map<String, Object> document = selectDocument(root);
+        Object docType = document.get(DOC_TYPE);
         if (docType != null) {
             return docType.toString();
         }
-        Object documents = root.get("documents");
-        if (documents instanceof List<?> docs) {
-            for (Object doc : docs) {
-                if (doc instanceof Map<?, ?> docMap && docMap.get(DOC_TYPE) != null) {
-                    return docMap.get(DOC_TYPE).toString();
-                }
-            }
+        String fromIssuerAuth = readDocTypeFromIssuerAuth(document.get("issuerAuth"));
+        if (fromIssuerAuth != null) {
+            return fromIssuerAuth;
         }
-        Object issuerSigned = root.get(ISSUER_SIGNED);
-        if (issuerSigned instanceof Map<?, ?> signedMap) {
-            Object nestedAuth = signedMap.get("issuerAuth");
-            if (nestedAuth instanceof List<?> nestedList) {
-                for (Object element : nestedList) {
-                    if (element instanceof Map<?, ?> map && map.get(DOC_TYPE) != null) {
-                        return map.get(DOC_TYPE).toString();
-                    }
-                }
+        Map<String, Object> issuerSigned = issuerSignedHolder(document);
+        if (issuerSigned != document) {
+            return readDocTypeFromIssuerAuth(issuerSigned.get("issuerAuth"));
+        }
+        return null;
+    }
+
+    private static String readDocTypeFromIssuerAuth(Object issuerAuth) {
+        if (!(issuerAuth instanceof List<?> list)) {
+            return null;
+        }
+        for (Object element : list) {
+            if (element instanceof Map<?, ?> map && map.get(DOC_TYPE) != null) {
+                return map.get(DOC_TYPE).toString();
             }
         }
         return null;
+    }
+
+    /**
+     * Prefer {@code documents[0]} (DeviceResponse) when present; otherwise the root credential map.
+     */
+    private static Map<String, Object> selectDocument(Map<String, Object> root) {
+        Object documents = root.get("documents");
+        if (documents instanceof List<?> docs) {
+            for (Object doc : docs) {
+                if (doc instanceof Map<?, ?> docMap) {
+                    Map<String, Object> selected = new LinkedHashMap<>();
+                    docMap.forEach((k, v) -> selected.put(String.valueOf(k), v));
+                    return selected;
+                }
+            }
+        }
+        return root;
+    }
+
+    private static Map<String, Object> issuerSignedHolder(Map<String, Object> document) {
+        Object issuerSigned = document.get(ISSUER_SIGNED);
+        if (issuerSigned instanceof Map<?, ?> map) {
+            Map<String, Object> holder = new LinkedHashMap<>();
+            map.forEach((k, v) -> holder.put(String.valueOf(k), v));
+            return holder;
+        }
+        return document;
     }
 }

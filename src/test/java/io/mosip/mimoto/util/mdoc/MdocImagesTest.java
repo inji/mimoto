@@ -1,5 +1,9 @@
 package io.mosip.mimoto.util.mdoc;
 
+import co.nstant.in.cbor.model.Array;
+import co.nstant.in.cbor.model.ByteString;
+import co.nstant.in.cbor.model.Map;
+import co.nstant.in.cbor.model.UnicodeString;
 import io.mosip.biometrics.util.CommonUtil;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
@@ -7,6 +11,12 @@ import org.mockito.MockedStatic;
 import java.util.Base64;
 import java.util.List;
 
+import static io.mosip.mimoto.util.MdocTestData.ISO_NAMESPACE;
+import static io.mosip.mimoto.util.MdocTestData.MDL_DOC_TYPE;
+import static io.mosip.mimoto.util.MdocTestData.document;
+import static io.mosip.mimoto.util.MdocTestData.isoItems;
+import static io.mosip.mimoto.util.MdocTestData.item;
+import static io.mosip.mimoto.util.MdocTestData.toBase64Url;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mockStatic;
@@ -71,5 +81,33 @@ class MdocImagesTest {
 
             assertEquals(MdocImages.EMPTY_IMAGE, MdocImages.toImageDataUri(jp2));
         }
+    }
+
+    @Test
+    void readOriginalMdocSelectsDocumentsArrayForDocTypeAndPortrait() throws Exception {
+        byte[] jpeg = new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0x00, 0x01};
+        Array documents = new Array();
+        documents.add(document(MDL_DOC_TYPE, isoItems(
+                item(0, "given_name", "Jane"),
+                item(1, MdocImages.PORTRAIT_ELEMENT, new ByteString(jpeg))
+        )));
+        Map deviceResponse = new Map();
+        deviceResponse.put(new UnicodeString("version"), new UnicodeString("1.0"));
+        deviceResponse.put(new UnicodeString("documents"), documents);
+
+        MdocImages.OriginalMdoc original = MdocImages.readOriginalMdoc(toBase64Url(deviceResponse));
+
+        assertEquals(MDL_DOC_TYPE, original.docType());
+        assertArrayEquals(jpeg, original.images().portraits().get(ISO_NAMESPACE));
+    }
+
+    @Test
+    void readOriginalMdocStillSupportsRootLevelCredential() throws Exception {
+        String encoded = toBase64Url(document(MDL_DOC_TYPE, isoItems(item(0, "given_name", "Jane"))));
+
+        MdocImages.OriginalMdoc original = MdocImages.readOriginalMdoc(encoded);
+
+        assertEquals(MDL_DOC_TYPE, original.docType());
+        assertTrue(original.images().portraits().isEmpty());
     }
 }

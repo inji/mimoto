@@ -542,11 +542,7 @@ public class CredentialPDFGeneratorService {
         }
     }
 
-    /**
-     * Shared SVG→PDF path: optional QR, InjiVcRenderer Mustache render, SVG fixups, PDF convert.
-     * Pass {@code ""} (never {@code null}) when QR should be omitted so the renderer does not
-     * auto-build a QR from {@code displayJson} (unsafe for mdoc display models).
-     */
+    /** Shared SVG→PDF path: optional QR, InjiVcRenderer Mustache render, SVG fixups, PDF convert. */
     private ByteArrayInputStream renderSvgJsonToPdf(
             String displayJson,
             VCCredentialResponse vcCredentialResponse,

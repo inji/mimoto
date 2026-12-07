@@ -116,4 +116,51 @@ class MdocDisplayModelBuilderTest {
         Map<String, Map<String, Object>> claims = (Map<String, Map<String, Object>>) model.get("claims");
         assertEquals("A&amp;B&lt;C&gt;", claims.get(NAMESPACE).get("family_name"));
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void buildDisplayModelReadsNamespacesFromDocumentsArray() {
+        String decodedJson = """
+                {
+                  "version": "1.0",
+                  "documents": [
+                    {
+                      "docType": "org.iso.18013.5.1.mDL",
+                      "issuerSigned": {
+                        "nameSpaces": {
+                          "org.iso.18013.5.1": [
+                            {"elementIdentifier":"family_name","elementValue":"Doe"},
+                            {"elementIdentifier":"given_name","elementValue":"Jane"}
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+                """;
+        when(pixelPass.toJson(anyString())).thenReturn(decodedJson);
+
+        Map<String, Object> model = builder.buildDisplayModel("encoded-mdoc", TEMPLATE_URL);
+
+        Map<String, Map<String, Object>> claims = (Map<String, Map<String, Object>>) model.get("claims");
+        assertEquals("Doe", claims.get(NAMESPACE).get("family_name"));
+        assertEquals("Jane", claims.get(NAMESPACE).get("given_name"));
+    }
+
+    @Test
+    void extractDocTypeReadsDocumentsArray() {
+        String decodedJson = """
+                {
+                  "documents": [
+                    {
+                      "docType": "org.iso.18013.5.1.mDL",
+                      "issuerSigned": {"nameSpaces": {}}
+                    }
+                  ]
+                }
+                """;
+        when(pixelPass.toJson(anyString())).thenReturn(decodedJson);
+
+        assertEquals("org.iso.18013.5.1.mDL", builder.extractDocType("encoded-mdoc"));
+    }
 }
