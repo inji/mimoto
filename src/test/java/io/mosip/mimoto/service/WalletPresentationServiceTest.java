@@ -30,7 +30,6 @@ import org.springframework.http.ResponseEntity;
 import io.mosip.openID4VP.authorizationRequest.AuthorizationPresentationExchangeRequest;
 import io.mosip.openID4VP.authorizationRequest.AuthorizationRequest;
 import io.mosip.openID4VP.authorizationRequest.AuthorizationDcqlRequest;
-import io.mosip.openID4VP.authorizationRequest.CertIdentity;
 import io.mosip.openID4VP.authorizationRequest.clientMetadata.ClientMetadata;
 import io.mosip.openID4VP.authorizationRequest.clientMetadata.ClientMetadataDraft23;
 import io.mosip.openID4VP.authorizationResponse.unsignedVPToken.UnsignedVPToken;
@@ -227,74 +226,6 @@ public class WalletPresentationServiceTest {
         assertEquals("Test Verifier", result.getVerifiablePresentationVerifierDTO().getName());
         verify(openID4VPService).create(anyString(), anyList(), anyBoolean());
         verify(openID4VPService).getPreRegisteredVerifiers();
-    }
-
-    @Test
-    public void should_mapCertIdentityAndScheme_when_verifierUsesX509SanDns() throws Exception {
-        stubOpenId4VpCreate(mockOpenID4VP);
-        when(verifierService.getTrustedVerifiers()).thenReturn(verifiersDTO);
-        when(verifierService.isVerifierClientPreregistered(anyList(), anyString())).thenReturn(false);
-        when(verifierService.isVerifierTrustedByWallet(anyString(), anyString())).thenReturn(false);
-
-        AuthorizationPresentationExchangeRequest peRequest = mock(AuthorizationPresentationExchangeRequest.class);
-        when(peRequest.getClientId()).thenReturn("x509_san_dns:verifier.example.com");
-        when(peRequest.getCertIdentity()).thenReturn(new CertIdentity(
-                "verifier.example.com", "Example Org", "verifier.example.com", "2027-06-01T00:00:00Z"));
-        when(mockOpenID4VP.authenticateVerifier(anyString())).thenReturn(peRequest);
-
-        VPResponseDTO result = walletPresentationService.handleVPAuthorizationRequest(
-                urlEncodedVPAuthorizationRequest, walletId, mockHttpSession);
-
-        VerifiablePresentationVerifierDTO verifier = result.getVerifiablePresentationVerifierDTO();
-        assertEquals("x509_san_dns", verifier.getClientIdScheme());
-        assertEquals("verifier.example.com", verifier.getCertVerifiedDnsName());
-        assertEquals("Example Org", verifier.getCertOrganization());
-        assertEquals("2027-06-01T00:00:00Z", verifier.getCertValidUntil());
-    }
-
-    @Test
-    public void should_leaveCertFieldsNull_when_x509SanDnsRequestHasNoCertIdentity() throws Exception {
-        stubOpenId4VpCreate(mockOpenID4VP);
-        when(verifierService.getTrustedVerifiers()).thenReturn(verifiersDTO);
-        when(verifierService.isVerifierClientPreregistered(anyList(), anyString())).thenReturn(false);
-        when(verifierService.isVerifierTrustedByWallet(anyString(), anyString())).thenReturn(false);
-
-        AuthorizationPresentationExchangeRequest peRequest = mock(AuthorizationPresentationExchangeRequest.class);
-        when(peRequest.getClientId()).thenReturn("x509_san_dns:verifier.example.com");
-        when(mockOpenID4VP.authenticateVerifier(anyString())).thenReturn(peRequest);
-
-        VPResponseDTO result = walletPresentationService.handleVPAuthorizationRequest(
-                urlEncodedVPAuthorizationRequest, walletId, mockHttpSession);
-
-        VerifiablePresentationVerifierDTO verifier = result.getVerifiablePresentationVerifierDTO();
-        assertEquals("x509_san_dns", verifier.getClientIdScheme());
-        assertNull(verifier.getCertVerifiedDnsName());
-        assertNull(verifier.getCertOrganization());
-        assertNull(verifier.getCertValidUntil());
-    }
-
-    @Test
-    public void should_reportPreRegisteredSchemeWithoutCertFields_when_verifierIsPreRegistered() throws Exception {
-        stubOpenId4VpCreate(mockOpenID4VP);
-        when(openID4VPService.getPreRegisteredVerifiers()).thenReturn(List.of(
-                new io.mosip.openID4VP.authorizationRequest.Verifier(
-                        "test-client", List.of("https://verifier.com/redirect"), null)));
-        when(verifierService.getTrustedVerifiers()).thenReturn(verifiersDTO);
-        when(verifierService.isVerifierClientPreregistered(anyList(), anyString())).thenReturn(true);
-        when(verifierService.isVerifierTrustedByWallet(anyString(), anyString())).thenReturn(true);
-
-        AuthorizationPresentationExchangeRequest peRequest = mock(AuthorizationPresentationExchangeRequest.class);
-        when(peRequest.getClientId()).thenReturn("test-client");
-        when(mockOpenID4VP.authenticateVerifier(anyString())).thenReturn(peRequest);
-
-        VPResponseDTO result = walletPresentationService.handleVPAuthorizationRequest(
-                urlEncodedVPAuthorizationRequest, walletId, mockHttpSession);
-
-        VerifiablePresentationVerifierDTO verifier = result.getVerifiablePresentationVerifierDTO();
-        assertEquals("pre-registered", verifier.getClientIdScheme());
-        assertNull(verifier.getCertVerifiedDnsName());
-        assertNull(verifier.getCertOrganization());
-        assertNull(verifier.getCertValidUntil());
     }
 
     @Test
