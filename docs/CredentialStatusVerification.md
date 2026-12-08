@@ -240,6 +240,7 @@ Inji Web does not fetch the list. It consumes the wallet APIs.
 
 - [inji-wallet#2606](https://github.com/inji/inji-wallet/issues/2606)
 - [inji-wallet revocation-support.md](https://github.com/inji/inji-wallet/blob/master/docs/revocation-support.md) — LDP VC revocation details
+- [inji-mock-services MDOC-TESTING.md](https://github.com/inji/inji-mock-services/blob/develop/mock-issuer-service/MDOC-TESTING.md) — test mso_mdoc credentials with status (valid / revoked / suspended / invalid status) from the Inji mock issuer
 - [W3C Bitstring Status List](https://www.w3.org/TR/vc-bitstring-status-list/) — LDP VC status lists
 - [IETF Token Status List draft 21](https://www.ietf.org/archive/id/draft-ietf-oauth-status-list-21.html) — holder may fetch §1, §8; values §7.1; verify credential first §8.3
 - [ISO/IEC 18013-5:2021](https://mosip.atlassian.net/wiki/spaces/Inji/pages/1547206743/Reference+Resources) — MSO / `issuerAuth`

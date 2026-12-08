@@ -136,11 +136,14 @@ public class CredentialServiceImpl implements CredentialService {
         try {
             CredentialVerificationResult verificationResult = verifyCredential(
                     vcCredentialResponse, issuerDTO.getIssuer_id(), credentialConfigurationId);
-            pdfStatus = PdfCredentialStatus.of(verificationResult.getStatusChecks(), verificationResult.isExpired());
+            pdfStatus = PdfCredentialStatus.of(
+                    verificationResult.getStatusChecks(),
+                    verificationResult.isExpired(),
+                    verificationResult.isStatusChecked());
         } catch (CredentialStatusException e) {
             log.info("Guest PDF still generated when status list is unavailable for issuerId: {}, credentialConfigurationId: {}, errorCode: {}",
                     issuerDTO.getIssuer_id(), credentialConfigurationId, e.getErrorCode());
-            pdfStatus = PdfCredentialStatus.of(List.of(), e.isExpired());
+            pdfStatus = PdfCredentialStatus.of(List.of(), e.isExpired(), false);
         } catch (VCVerificationException e) {
             log.error("Guest PDF verification failed for issuerId: {}, credentialConfigurationId: {}, errorCode: {}, errorMessage: {}",
                     issuerDTO.getIssuer_id(), credentialConfigurationId, e.getErrorCode(), e.getErrorText(), e);
