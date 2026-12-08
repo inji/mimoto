@@ -149,16 +149,17 @@ public final class MdocImages {
             return bytes;
         }
         if (value instanceof String text) {
-            String cleaned = text
+            // Strip data-URI prefix, drop whitespace, and map base64url (-_) to standard base64 (+/).
+            String normalizedBase64 = text
                     .replaceFirst("(?i)^data:image/(?:jpeg|jpg|png);base64,", "")
                     .replaceAll("\\s", "")
                     .replace('-', '+')
                     .replace('_', '/');
-            if (cleaned.isEmpty() || !cleaned.matches("^[A-Za-z0-9+/]+={0,2}$")) {
+            if (normalizedBase64.isEmpty() || !normalizedBase64.matches("^[A-Za-z0-9+/]+={0,2}$")) {
                 return null;
             }
             try {
-                return Base64.getDecoder().decode(cleaned);
+                return Base64.getDecoder().decode(normalizedBase64);
             } catch (IllegalArgumentException e) {
                 return null;
             }
