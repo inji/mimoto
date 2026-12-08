@@ -99,6 +99,61 @@ public class PostWithPathParamsAndCookie extends MimotoUtil implements ITest {
 						pathParams
 				);
 			}
+		} else if (testCaseName.equals("Mimoto_UnlockWallet_LastAttemptBeforeLockout_Neg")) {
+			// The last_attempt_before_lockout warning only appears on the second-to-last failed
+			// attempt of the FINAL lock cycle (see WalletLockService.isLastSecondAttemptBeforePermanentLock,
+			// which requires currentCycleCount == maxLockCyclesAllowed). To reach the final cycle we must
+			// first burn through (maxLockCyclesAllowed - 1) complete cycles of wrong-PIN attempts, each
+			// followed by waiting out that cycle's real temporary lock period (wallet.passcode.retryBlockedUntil
+			// minutes), since WalletUnlockService rejects further attempts with "temporarily_locked" until the
+			// lock actually expires — no amount of rapid-fire calls can skip this.
+			int maxAttemptsPerCycle = MimotoConfigManager.getMaxFailedAttemptsAllowedPerCycle();
+			int maxLockCycles = MimotoConfigManager.getMaxLockCyclesAllowed();
+			long waitMillis = (MimotoConfigManager.getRetryBlockedUntilMinutes() * 60 * 1000L) + 5000L;
+
+			for (int cycle = 0; cycle < maxLockCycles - 1; cycle++) {
+				for (int attempt = 0; attempt < maxAttemptsPerCycle; attempt++) {
+					postWithPathParamsBodyAndCookie(
+							ApplnURI + testCaseDTO.getEndPoint(),
+							inputJson,
+							COOKIENAME,
+							testCaseDTO.getRole(),
+							testCaseDTO.getTestCaseName(),
+							pathParams
+					);
+				}
+				try {
+					logger.info("Waiting " + waitMillis + " ms for temporary wallet lock (cycle " + (cycle + 1)
+							+ " of " + (maxLockCycles - 1) + ") to expire before continuing lockout drive");
+					Thread.sleep(waitMillis);
+				} catch (InterruptedException e) {
+					logger.error(e.getMessage());
+					Thread.currentThread().interrupt();
+				}
+			}
+
+			// Now in the final cycle: consume (N - 2) wrong attempts so that this test's own
+			// real call below becomes exactly the (N - 1)th attempt of the final cycle.
+			for (int attempt = 0; attempt < maxAttemptsPerCycle - 2; attempt++) {
+				postWithPathParamsBodyAndCookie(
+						ApplnURI + testCaseDTO.getEndPoint(),
+						inputJson,
+						COOKIENAME,
+						testCaseDTO.getRole(),
+						testCaseDTO.getTestCaseName(),
+						pathParams
+				);
+			}
+
+			// The real (N - 1)th attempt of the final cycle — expected to return last_attempt_before_lockout.
+			response = postWithPathParamsBodyAndCookie(
+					ApplnURI + testCaseDTO.getEndPoint(),
+					inputJson,
+					COOKIENAME,
+					testCaseDTO.getRole(),
+					testCaseDTO.getTestCaseName(),
+					pathParams
+			);
 		} else {
 			response = postWithPathParamsBodyAndCookie(
 					ApplnURI + testCaseDTO.getEndPoint(),

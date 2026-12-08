@@ -178,6 +178,8 @@ public class PostWithAutogenIdWithOtpGenerate extends MimotoUtil implements ITes
 			throw new AdminTestException("Invalid otp response");
 		}
 
+		waitForOtpExpiryIfRequired(testCaseName);
+
 		String inputJson = getJsonFromTemplate(testCaseDTO.getInput(), testCaseDTO.getInputTemplate());
 		inputJson = MimotoUtil.inputstringKeyWordHandeler(inputJson, testCaseName);
 

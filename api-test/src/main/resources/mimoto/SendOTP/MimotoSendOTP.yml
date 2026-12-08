@@ -1,0 +1,94 @@
+MimotoSendOTP:
+   Mimoto_MimotoSendOTP_Valid_UIN_Smoke:
+      endPoint: /v1/mimoto/req/otp
+      description: Verify that the system successfully sends an OTP when requested using a valid resident UIN
+      uniqueIdentifier: TC_Mimoto_MimotoSendOTP_01
+      role: resident
+      checkOnlyStatusCodeInResponse: true
+      restMethod: post
+      inputTemplate: mimoto/SendOTP/createSendOTP
+      outputTemplate: mimoto/responseCode
+      input: '{
+    "transactionID": "$TRANSACTIONID$",
+    "requestTime": "$TIMESTAMP$",
+    "individualId": "$ID:AddIdentity_withValidParameters_smoke_Pos_UIN$",
+    "individualIdType": "UIN"
+}'
+      output: '{
+      "responseCode": "200"
+}'
+
+   Mimoto_MimotoSendOTP_Invalid_UIN_Neg:
+      endPoint: /v1/mimoto/req/otp
+      description: Verify that the system returns an appropriate error when requesting an OTP using an invalid resident UIN
+      uniqueIdentifier: TC_Mimoto_MimotoSendOTP_02
+      role: resident
+      restMethod: post
+      inputTemplate: mimoto/SendOTP/createSendOTP
+      outputTemplate: mimoto/SendOTP/createSendOTPErrorResult
+      input: '{
+    "transactionID": "$TRANSACTIONID$",
+    "requestTime": "$TIMESTAMP$",
+    "individualId": "34hgf$",
+    "individualIdType": "UIN"
+}'
+      output: '{
+      "errorCode": "IDA-MLC-006"
+}'
+
+   Mimoto_MimotoSendOTP_Valid_VID_Smoke:
+      endPoint: /v1/mimoto/req/otp
+      description: Verify that the system successfully sends an OTP when requested using a valid resident VID
+      uniqueIdentifier: TC_Mimoto_MimotoSendOTP_03
+      role: resident
+      checkOnlyStatusCodeInResponse: true
+      restMethod: post
+      inputTemplate: mimoto/SendOTP/createSendOTP
+      outputTemplate: mimoto/responseCode
+      input: '{
+    "transactionID": "$TRANSACTIONID$",
+    "requestTime": "$TIMESTAMP$",
+    "individualId": "$ID:Generate_Perpetual_VID_Valid_Smoke_sid_vid$",
+    "individualIdType": "VID"
+}'
+      output: '{
+      "responseCode": "200"
+}'
+
+   Mimoto_MimotoSendOTP_Invalid_VID_Neg:
+      endPoint: /v1/mimoto/req/otp
+      description: Verify that the system returns an appropriate error when requesting an OTP using an invalid resident VID
+      uniqueIdentifier: TC_Mimoto_MimotoSendOTP_04
+      role: resident
+      restMethod: post
+      inputTemplate: mimoto/SendOTP/createSendOTP
+      outputTemplate: mimoto/SendOTP/createSendOTPErrorResult
+      input: '{
+    "transactionID": "$TRANSACTIONID$",
+    "requestTime": "$TIMESTAMP$",
+    "individualId": "$45hgv",
+    "individualIdType": "VID"
+}'
+      output: '{
+      "errorCode": "IDA-MLC-006"
+}'
+
+   Mimoto_MimotoSendOTP_Valid_UIN_BothChannels_Smoke:
+      endPoint: /v1/mimoto/req/otp
+      description: Verify that the system sends an OTP through both EMAIL and PHONE channels when requested using a valid resident UIN
+      uniqueIdentifier: TC_Mimoto_MimotoSendOTP_05
+      role: resident
+      checkOnlyStatusCodeInResponse: true
+      restMethod: post
+      inputTemplate: mimoto/SendOTP/createSendOTP2
+      outputTemplate: mimoto/responseCode
+      input: '{
+    "transactionID": "$TRANSACTIONID$",
+    "requestTime": "$TIMESTAMP$",
+    "individualId": "$ID:AddIdentity_withValidParameters_smoke_Pos_UIN$",
+    "individualIdType": "UIN",
+    "otpChannel": ["EMAIL","PHONE"]
+}'
+      output: '{
+      "responseCode": "200"
+}'

@@ -136,32 +136,40 @@ public class GetWithParam extends MimotoUtil implements ITest {
 			
 			String outputJson = getJsonFromTemplate(testCaseDTO.getOutput(), testCaseDTO.getOutputTemplate());
 			outputJson = MimotoUtil.inputstringKeyWordHandeler(outputJson, testCaseName);
-			
+
+			String endpoint = testCaseDTO.getEndPoint();
+			if (testCaseDTO.getEndPoint().contains("$MOCKISSUERWELLKNOWNURL$")) {
+				// Resolve the external mock-issuer URL from the environment under test.
+				endpoint = endpoint.replace("$MOCKISSUERWELLKNOWNURL$",
+						MimotoUtil.getMockIssuerWellknownUrl());
+			}
+			boolean absoluteEndpoint = endpoint.startsWith("http://") || endpoint.startsWith("https://");
+
 			if (testCaseName.contains("ESignet_")) {
-				if (MimotoConfigManager.isInServiceNotDeployedList(GlobalConstants.ESIGNET)) {
-					throw new SkipException("esignet is not deployed hence skipping the testcase");
-				}
-
-				String tempUrl = ApplnURI;
-
-				if (testCaseDTO.getEndPoint().startsWith("$SUNBIRDBASEURL$") && testCaseName.contains("SunBirdR")) {
-
-					if (MimotoConfigManager.isInServiceNotDeployedList("sunbirdrc"))
-						throw new SkipException(GlobalConstants.SERVICE_NOT_DEPLOYED_MESSAGE);
-
-					if (MimotoConfigManager.getSunbirdBaseURL() != null
-							&& !MimotoConfigManager.getSunbirdBaseURL().isBlank())
-						tempUrl = MimotoConfigManager.getSunbirdBaseURL();
-					testCaseDTO.setEndPoint(testCaseDTO.getEndPoint().replace("$SUNBIRDBASEURL$", ""));
-				}
-
-					response = getWithPathParamAndCookie(tempUrl + testCaseDTO.getEndPoint(), inputJson, auditLogCheck,
+				if (absoluteEndpoint) {
+					response = getWithPathParamAndCookie(endpoint, inputJson, auditLogCheck,
 							COOKIENAME, testCaseDTO.getRole(), testCaseDTO.getTestCaseName(), sendEsignetToken);
-
 				} else {
-					response = getWithPathParamAndCookie(ApplnURI + testCaseDTO.getEndPoint(), inputJson, auditLogCheck,
+					if (MimotoConfigManager.isInServiceNotDeployedList(GlobalConstants.ESIGNET))
+						throw new SkipException("esignet is not deployed hence skipping the testcase");
+
+					String tempUrl = ApplnURI;
+					if (endpoint.startsWith("$SUNBIRDBASEURL$") && testCaseName.contains("SunBirdR")) {
+						if (MimotoConfigManager.isInServiceNotDeployedList("sunbirdrc"))
+							throw new SkipException(GlobalConstants.SERVICE_NOT_DEPLOYED_MESSAGE);
+						if (MimotoConfigManager.getSunbirdBaseURL() != null
+								&& !MimotoConfigManager.getSunbirdBaseURL().isBlank())
+							tempUrl = MimotoConfigManager.getSunbirdBaseURL();
+						endpoint = endpoint.replace("$SUNBIRDBASEURL$", "");
+					}
+
+					response = getWithPathParamAndCookie(tempUrl + endpoint, inputJson, auditLogCheck,
 							COOKIENAME, testCaseDTO.getRole(), testCaseDTO.getTestCaseName(), sendEsignetToken);
 				}
+			} else {
+				response = getWithPathParamAndCookie((absoluteEndpoint ? "" : ApplnURI) + endpoint, inputJson,
+						auditLogCheck, COOKIENAME, testCaseDTO.getRole(), testCaseDTO.getTestCaseName(), sendEsignetToken);
+			}
 				
 			Map<String, List<OutputValidationDto>> ouputValid = null;
 			if (testCaseName.contains("_StatusCode")) {
@@ -174,6 +182,12 @@ public class GetWithParam extends MimotoUtil implements ITest {
 			} else {
 				ouputValid = OutputValidationUtil.doJsonOutputValidation(response.asString(), outputJson, testCaseDTO,
 						response.getStatusCode());
+				if (testCaseName.contains("MockIssuerWellKnown")) {
+					OutputValidationDto statusValidation = customStatusCodeResponse(
+							String.valueOf(response.getStatusCode()), "200");
+					ouputValid.computeIfAbsent(GlobalConstants.EXPECTED_VS_ACTUAL,
+							key -> new ArrayList<>()).add(statusValidation);
+				}
 			}
 
 			Reporter.log(ReportUtil.getOutputValidationReport(ouputValid));

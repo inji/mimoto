@@ -138,16 +138,7 @@ public class PostWithBodyWithOtpGenerate extends MimotoUtil implements ITest {
 				throw new AdminTestException("Failed at otp output validation");
 		}
 
-		if (testCaseName.contains("_eotp")) {
-			try {
-				logger.info("waiting for " + properties.getProperty("expireOtpTime")
-						+ " mili secs to test expire otp case in RESIDENT Service");
-				Thread.sleep(Long.parseLong(properties.getProperty("expireOtpTime")));
-			} catch (NumberFormatException | InterruptedException e) {
-				logger.error(e.getMessage());
-				Thread.currentThread().interrupt();
-			}
-		}
+		waitForOtpExpiryIfRequired(testCaseName);
 		
 		String inputJson = getJsonFromTemplate(req.toString(), testCaseDTO.getInputTemplate());
 		inputJson = MimotoUtil.inputstringKeyWordHandeler(inputJson, testCaseName);

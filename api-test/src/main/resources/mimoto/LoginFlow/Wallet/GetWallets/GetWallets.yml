@@ -49,3 +49,20 @@ GetWallets:
       output: '{
       "responseCode": "401"
 }'
+
+   Mimoto_GetWallets_PermanentlyLocked_Smoke:
+      endPoint: /v1/mimoto/wallets
+      description: Verify that a permanently locked wallet appears in the wallet list with a permanently_locked status
+      uniqueIdentifier: TC_Mimoto_GetWallets_04
+      role: userDefinedCookie
+      restMethod: get
+      additionalDependencies: TC_Mimoto_UnlockWallet_08
+      inputTemplate: mimoto/LoginFlow/Wallet/GetWallets/GetWallets
+      outputTemplate: mimoto/LoginFlow/Wallet/GetWallets/GetWalletsResult
+      input: '{
+      	"cookie": "$ID:GoogleLoginToken_all_Valid_Smoke_sessionCookie$",
+      	"cookieName": "SESSION"
+}'
+      output: '{
+      "walletStatus": "permanently_locked"
+}'
