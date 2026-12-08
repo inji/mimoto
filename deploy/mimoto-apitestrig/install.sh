@@ -14,8 +14,8 @@ echo Create $NS namespace
 kubectl create ns $NS
 
 function installing_apitestrig() {
-  echo Updating helm chart dependencies
-  helm dependency update $CHART_DIR
+  helm repo add inji https://inji.github.io/helm
+  helm repo update
 
   echo Copy Configmaps
   COPY_UTIL=../copy_cm_func.sh
@@ -98,7 +98,7 @@ function installing_apitestrig() {
  fi
 
   echo Installing apitestrig
-  helm -n $NS install $RELEASE_NAME inji//mimoto-apitestrig \
+  helm -n $NS install $RELEASE_NAME inji/mimoto-apitestrig \
   --set crontime="0 $time * * *" \
   -f values.yaml  \
   --set apitestrig.configmaps.s3.s3-host='http://minio.minio:9000' \
