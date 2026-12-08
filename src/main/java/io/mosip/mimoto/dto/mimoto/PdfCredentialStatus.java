@@ -12,10 +12,6 @@ public class PdfCredentialStatus {
     Boolean expired;
     boolean statusChecked;
 
-    public static PdfCredentialStatus of(List<CredentialStatusCheck> statusChecks, Boolean expired) {
-        return of(statusChecks, expired, true);
-    }
-
     public static PdfCredentialStatus of(List<CredentialStatusCheck> statusChecks, Boolean expired, boolean statusChecked) {
         return new PdfCredentialStatus(statusChecks == null ? List.of() : statusChecks, expired, statusChecked);
     }

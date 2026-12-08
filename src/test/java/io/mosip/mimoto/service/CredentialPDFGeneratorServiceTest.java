@@ -171,7 +171,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
     }
@@ -186,7 +186,7 @@ class CredentialPDFGeneratorServiceTest {
         issuerDTO.setQr_code_type(QRCodeType.None);
 
         PdfCredentialStatus pdfStatus = PdfCredentialStatus.of(
-                List.of(new CredentialStatusCheck("revocation", true)), false);
+                List.of(new CredentialStatusCheck("revocation", true)), false, true);
 
         Map<String, Object> data = ReflectionTestUtils.invokeMethod(
                 credentialPDFGeneratorService,
@@ -229,7 +229,7 @@ class CredentialPDFGeneratorServiceTest {
                 "",
                 "2025-12-31",
                 "fr",
-                PdfCredentialStatus.of(List.of(), false));
+                PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(data);
         assertEquals("Valide", data.get("status"));
@@ -242,7 +242,7 @@ class CredentialPDFGeneratorServiceTest {
                 "enrichSubjectWithStatus",
                 Map.of("status", "Employed", "name", "John Doe"),
                 "en",
-                PdfCredentialStatus.of(List.of(), false));
+                PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(subject);
         assertEquals("Employed", subject.get("status"));
@@ -269,7 +269,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "", "", "en", PdfCredentialStatus.of(List.of(), false));
+                    "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             verify(pixelPass).generateQRData(anyString(), anyString());
             verify(presentationService, never()).constructPresentationDefinition(any());
@@ -292,7 +292,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "http://datashare.datashare/v1/datashare/get/static-policyid/static-subscriberid/test", "", "en", PdfCredentialStatus.of(List.of(), false));
+                    "http://datashare.datashare/v1/datashare/get/static-policyid/static-subscriberid/test", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             verify(presentationService).constructPresentationDefinition(any());
             verify(presentationService).constructDcqlQuery(any());
@@ -318,7 +318,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "http://datashare.datashare/v1/datashare/get/static-policyid/static-subscriberid/test", "", "en", PdfCredentialStatus.of(List.of(), false));
+                    "http://datashare.datashare/v1/datashare/get/static-policyid/static-subscriberid/test", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             mocked.verify(() -> Utilities.encodeToString(any(), anyString()), never());
@@ -341,7 +341,7 @@ class CredentialPDFGeneratorServiceTest {
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
                     "http://datashare.datashare/v1/datashare/get/static-policyid/static-subscriberid/test", "", "en",
-                    PdfCredentialStatus.of(List.of(), false));
+                    PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             mocked.verify(() -> Utilities.encodeToString(any(), anyString()), never());
@@ -368,7 +368,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
     }
@@ -390,7 +390,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
     }
@@ -414,7 +414,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                    "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
         }
@@ -441,7 +441,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         // Verify the PDF generation succeeded - formatValue was called internally
@@ -467,7 +467,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         // The formatValue method handles list formatting internally
@@ -497,7 +497,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         // formatValue should select "English Name" based on locale "en"
@@ -523,7 +523,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         // formatValue converts number to string internally
@@ -557,7 +557,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         // Indirectly tests that "photo" was used as fallback for $face variable
@@ -588,7 +588,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
     }
@@ -623,7 +623,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         // Should use "image" (highest priority) over "photo" and "picture"
@@ -664,7 +664,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         // Only "image" should be excluded from rowProperties. "face", "photo" and "portrait" should appear in rowProperties
@@ -702,7 +702,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         // All face-related keys should be excluded from rowProperties
@@ -736,7 +736,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         // Should handle gracefully when no face keys are available ($face will be null)
@@ -784,7 +784,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "credentialConfigId", sdJwtVcResponse, issuerDTO,
-                    credentialsSupportedResponse, "http://datashare.url", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false));
+                    credentialsSupportedResponse, "http://datashare.url", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             mockedUtilities.verify(() -> Utilities.maskValue("John Doe"));
@@ -822,7 +822,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
     }
@@ -855,7 +855,7 @@ class CredentialPDFGeneratorServiceTest {
         when(objectMapper.writeValueAsString(any())).thenReturn("{}");
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
-                "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse, "", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse, "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);  // Verifies formatValue extracted "Bachelor's Degree"
     }
@@ -881,7 +881,7 @@ class CredentialPDFGeneratorServiceTest {
         when(objectMapper.writeValueAsString(any())).thenReturn("{}");
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
-                "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse, "", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse, "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);  // Verifies formatValue joined to "Java, Spring, Boot"
     }
@@ -911,7 +911,7 @@ class CredentialPDFGeneratorServiceTest {
         when(objectMapper.writeValueAsString(any())).thenReturn("{}");
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
-                "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse, "", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse, "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);  // Verifies formatValue selected "English Name" for locale "en"
     }
@@ -937,7 +937,7 @@ class CredentialPDFGeneratorServiceTest {
         when(objectMapper.writeValueAsString(any())).thenReturn("{}");
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
-                "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse, "", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse, "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);  // Verifies formatValue returned "" for empty list
     }
@@ -963,7 +963,7 @@ class CredentialPDFGeneratorServiceTest {
         when(objectMapper.writeValueAsString(any())).thenReturn("{}");
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
-                "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse, "", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse, "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);  // Verifies formatValue converted 25 to "25"
     }
@@ -1117,7 +1117,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", localVcResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer).generateCredentialDisplayContent(any(), any(), anyString(), any());
@@ -1160,7 +1160,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", localVcResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer).generateCredentialDisplayContent(any(), any(), anyString(), any());
@@ -1188,7 +1188,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vc, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), anyString(), anyString(), anyString());
@@ -1216,7 +1216,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vc, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), anyString(), anyString(), anyString());
@@ -1244,7 +1244,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", localVcResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), anyString(), anyString(), anyString());
@@ -1280,7 +1280,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
             "TestCredential", localVcResponse, issuerDTO, credentialsSupportedResponse,
-            "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+            "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), anyString(), anyString(), anyString());
@@ -1316,7 +1316,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
             "TestCredential", localVcResponse, issuerDTO, credentialsSupportedResponse,
-            "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+            "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), anyString(), anyString(), anyString());
@@ -1349,7 +1349,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
             "TestCredential", localVcResponse, issuerDTO, credentialsSupportedResponse,
-            "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+            "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), anyString(), anyString(), anyString());
@@ -1396,7 +1396,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
             "TestCredential", localVcResponse, issuerDTO, credentialsSupportedResponse,
-            "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+            "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), anyString(), anyString(), anyString());
@@ -1422,7 +1422,7 @@ class CredentialPDFGeneratorServiceTest {
 
         assertThrows(Exception.class, () -> credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vc, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false)));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true)));
 
         verify(injiVcRenderer).generateCredentialDisplayContent(any(), any(), anyString(), any());
     }
@@ -1447,7 +1447,7 @@ class CredentialPDFGeneratorServiceTest {
 
         assertThrows(Exception.class, () -> credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vc, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false)));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true)));
     }
 
     @Test
@@ -1480,7 +1480,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "", "", "en", PdfCredentialStatus.of(List.of(), false));
+                    "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             verify(pixelPass, never()).generateQRData(anyString(), anyString());
@@ -1517,7 +1517,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "", "", "en", PdfCredentialStatus.of(List.of(), false));
+                    "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             // Should fallback to VC data QR generation since identityQRCode is null/empty/missing
@@ -1569,7 +1569,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "", "", "en", PdfCredentialStatus.of(List.of(), false));
+                    "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             // Should fallback to VC data QR generation since claim169 is not a Map
@@ -1607,7 +1607,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "", "", "en", PdfCredentialStatus.of(List.of(), false));
+                    "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             verify(pixelPass).generateQRData(anyString(), anyString());
@@ -1644,7 +1644,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "", "", "en", PdfCredentialStatus.of(List.of(), false));
+                    "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             verify(pixelPass, never()).generateQRData(anyString(), anyString());
@@ -1693,7 +1693,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "", "", "en", PdfCredentialStatus.of(List.of(), false));
+                    "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             verify(pixelPass, never()).generateQRData(anyString(), anyString());
@@ -1732,7 +1732,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "", "", "en", PdfCredentialStatus.of(List.of(), false));
+                    "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             verify(pixelPass, never()).generateQRData(anyString(), anyString());
@@ -1771,7 +1771,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "", "", "en", PdfCredentialStatus.of(List.of(), false));
+                    "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             verify(pixelPass).generateQRData(anyString(), anyString());
@@ -1807,7 +1807,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "", "", "en", PdfCredentialStatus.of(List.of(), false));
+                    "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             verify(pixelPass).generateQRData(anyString(), anyString());
@@ -1840,7 +1840,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(pixelPass, never()).generateQRData(anyString(), anyString());
@@ -1873,7 +1873,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(pixelPass, never()).generateQRData(anyString(), anyString());
@@ -1908,7 +1908,7 @@ class CredentialPDFGeneratorServiceTest {
                 "",
                 "-1",
                 "en",
-                PdfCredentialStatus.of(List.of(), false)
+                PdfCredentialStatus.of(List.of(), false, true)
         );
 
         assertNotNull(data);
@@ -1943,7 +1943,7 @@ class CredentialPDFGeneratorServiceTest {
                 "",
                 "-1",
                 "es",
-                PdfCredentialStatus.of(List.of(), false)
+                PdfCredentialStatus.of(List.of(), false, true)
         );
 
         assertNotNull(data);
@@ -1970,7 +1970,7 @@ class CredentialPDFGeneratorServiceTest {
                 "",
                 "-1",
                 "en",
-                PdfCredentialStatus.of(List.of(), false)
+                PdfCredentialStatus.of(List.of(), false, true)
         );
         assertNotNull(dataNull);
         assertNull(dataNull.get("titleName"));
@@ -1987,7 +1987,7 @@ class CredentialPDFGeneratorServiceTest {
                 "",
                 "-1",
                 "en",
-                PdfCredentialStatus.of(List.of(), false)
+                PdfCredentialStatus.of(List.of(), false, true)
         );
         assertNotNull(dataEmpty);
         assertNull(dataEmpty.get("titleName"));
@@ -2018,7 +2018,7 @@ class CredentialPDFGeneratorServiceTest {
                 displayProperties, credentialsSupportedResponse,
                 vcCredentialResponse, issuerDTO,
                 dataShareUrl, credentialValidity, locale,
-                PdfCredentialStatus.of(List.of(), false));
+                PdfCredentialStatus.of(List.of(), false, true));
     }
 
     @Test
@@ -2160,7 +2160,7 @@ class CredentialPDFGeneratorServiceTest {
 
                 ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                         "TestCredential", sdJwtVcResponse, issuerDTO, credentialsSupportedResponse,
-                        "https://example.com/share", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false));
+                        "https://example.com/share", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false, true));
 
                 assertNotNull(result);
                 mockedUtilities.verify(() -> Utilities.maskValue(anyString()), never());
@@ -2195,7 +2195,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
     }
@@ -2220,7 +2220,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false));
+                "", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
     }
@@ -2246,7 +2246,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false));
+                "", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
     }
@@ -2368,7 +2368,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "credentialConfigId", localVcResponse, issuerDTO,
-                credentialsSupportedResponse, "http://datashare.url", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false));
+                credentialsSupportedResponse, "http://datashare.url", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), any(), anyString(), any());
@@ -2404,7 +2404,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "credentialConfigId", localVcResponse, issuerDTO,
-                credentialsSupportedResponse, "http://datashare.url", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false));
+                credentialsSupportedResponse, "http://datashare.url", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), any(), anyString(), any());
@@ -2438,7 +2438,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "credentialConfigId", localVcResponse, issuerDTO,
-                credentialsSupportedResponse, "http://datashare.url", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false));
+                credentialsSupportedResponse, "http://datashare.url", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), any(), anyString(), any());
@@ -2472,7 +2472,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "credentialConfigId", localVcResponse, issuerDTO,
-                credentialsSupportedResponse, "http://datashare.url", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false));
+                credentialsSupportedResponse, "http://datashare.url", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), any(), anyString(), any());
@@ -2504,7 +2504,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "mdl", mdocResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer).generateCredentialDisplayContent(any(), any(), anyString(), any());
@@ -2541,7 +2541,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "mdl", mdocResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer).generateCredentialDisplayContent(any(), any(), eq("{\"claims\":{}}"), eq(""));
@@ -2578,7 +2578,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "mdl", mdocResponse, issuerDTO, credentialsSupportedResponse,
-                "", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(pixelPass).generateQRData(eq("\"encoded-mdoc-cbor\""), eq(""));
@@ -2606,7 +2606,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "mdl", mdocResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), any(), anyString(), any());
