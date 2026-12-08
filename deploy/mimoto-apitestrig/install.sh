@@ -101,6 +101,7 @@ function installing_apitestrig() {
   helm -n $NS install $RELEASE_NAME inji/mimoto-apitestrig \
   --set crontime="0 $time * * *" \
   -f values.yaml  \
+  --version $CHART_VERSION \
   --set apitestrig.configmaps.s3.s3-host='http://minio.minio:9000' \
   --set apitestrig.configmaps.s3.s3-user-key='admin' \
   --set apitestrig.configmaps.s3.s3-region='' \
