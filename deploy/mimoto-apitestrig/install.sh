@@ -7,7 +7,7 @@ if [ $# -ge 1 ] ; then
 fi
 
 NS=injiweb
-CHART_DIR=../../helm/mimoto-apitestrig
+CHART_VERSION=1.0.0-rc.2-develop
 RELEASE_NAME=mimoto-apitestrig
 
 echo Create $NS namespace
@@ -98,7 +98,7 @@ function installing_apitestrig() {
  fi
 
   echo Installing apitestrig
-  helm -n $NS install $RELEASE_NAME $CHART_DIR \
+  helm -n $NS install $RELEASE_NAME inji//mimoto-apitestrig \
   --set crontime="0 $time * * *" \
   -f values.yaml  \
   --set apitestrig.configmaps.s3.s3-host='http://minio.minio:9000' \
