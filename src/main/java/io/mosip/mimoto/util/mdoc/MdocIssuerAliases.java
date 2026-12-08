@@ -50,7 +50,7 @@ public final class MdocIssuerAliases {
     );
 
     private static final List<PortraitFallback> PORTRAIT_FALLBACKS = List.of(
-            new PortraitFallback(ISO_23220, List.of(PID))
+            new PortraitFallback(ISO_23220, List.of(PID, PHOTO_ID))
     );
 
     private MdocIssuerAliases() {
