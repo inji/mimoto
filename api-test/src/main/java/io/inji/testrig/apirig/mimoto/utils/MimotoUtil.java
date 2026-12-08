@@ -49,8 +49,10 @@ public class MimotoUtil extends AdminTestUtil {
 	private static final String MOSIP_PARTNER_CLIENT_ID = "mimoto.oidc.mosipid.partner.clientid";
 	private static final String MDL_PARTNER_CLIENT_ID = "mimoto.oidc.mdl.partner.clientid";
 	private static final String STAY_PROTECTED_ISSUER_ID = "StayProtected";
+	private static final String MOCK_ISSUER_ID = "Mock";
 	private static final String MIMOTO_ISSUERS_ENDPOINT = "/v1/mimoto/v2/issuers";
 	private static String stayProtectedClientId;
+	private static String mockClientId;
 	private static String otpEnabled = "true";
 	private static Faker faker = new Faker();
 	private static String fullNameForSunBirdR = generateFullNameForSunBirdR();
@@ -288,6 +290,10 @@ public class MimotoUtil extends AdminTestUtil {
 			jsonString = replaceKeywordWithValue(jsonString, "$GETCLIENTIDFORINSURANCEFROMMIMOTOISSUERS$",
 					getInsuranceClientIdFromMimotoIssuers());
 		}
+		if (jsonString.contains("$GETCLIENTIDFORMOCKFROMMIMOTOISSUERS$")) {
+			jsonString = replaceKeywordWithValue(jsonString, "$GETCLIENTIDFORMOCKFROMMIMOTOISSUERS$",
+					getMockClientIdFromMimotoIssuers());
+		}
 		if (jsonString.contains("$GETCLIENTIDFORMDLFROMMIMOTOACTUATOR$")) {
 			jsonString = replaceKeywordWithValue(jsonString, "$GETCLIENTIDFORMDLFROMMIMOTOACTUATOR$",
 					getMdlClientIdFromMimotoActuator());
@@ -387,6 +393,36 @@ public class MimotoUtil extends AdminTestUtil {
 
 	public static String getMdlClientIdFromMimotoActuator() {
 		return getClientIdFromMimotoActuator(MDL_PARTNER_CLIENT_ID);
+	}
+
+	public static String getMockClientIdFromMimotoIssuers() {
+		if (mockClientId != null && !mockClientId.isBlank()) {
+			return mockClientId;
+		}
+
+		String issuersEndpoint = MIMOTO_ISSUERS_ENDPOINT;
+		if ("true".equalsIgnoreCase(System.getenv("useOldContextURL"))) {
+			issuersEndpoint = issuersEndpoint.replace("/v1/mimoto/", "/residentmobileapp/");
+		}
+		String url = ApplnURI + issuersEndpoint;
+		try {
+			Response response = RestClient.getRequest(url, MediaType.APPLICATION_JSON, MediaType.APPLICATION_JSON);
+			JSONArray issuers = new JSONObject(response.asString()).getJSONObject("response").getJSONArray("issuers");
+			for (int i = 0; i < issuers.length(); i++) {
+				JSONObject issuer = issuers.getJSONObject(i);
+				if (MOCK_ISSUER_ID.equals(issuer.optString("issuer_id"))) {
+					mockClientId = issuer.optString("client_id");
+					break;
+				}
+			}
+		} catch (Exception e) {
+			logger.error("Unable to fetch the Mock client ID from Mimoto issuers endpoint: " + url, e);
+		}
+
+		if (mockClientId == null || mockClientId.isBlank()) {
+			throw new IllegalStateException("Client ID is not available for issuer: " + MOCK_ISSUER_ID);
+		}
+		return mockClientId;
 	}
 
 	private static String getClientIdFromMimotoActuator(String clientIdProperty) {
