@@ -179,12 +179,12 @@ public class GetWithParamAndHeader extends MimotoUtil implements ITest {
 		}
 	}
 
-	private boolean expectsErrorResponse(String outputJson) {
+	private boolean expectsErrorResponse(String outputJson) throws AdminTestException {
 		try {
 			JSONObject expected = new JSONObject(outputJson);
 			return expected.has("errorCode") || OutputValidationUtil.doesResponseHasErrors(outputJson);
 		} catch (Exception exception) {
-			return false;
+			throw new AdminTestException("Unable to classify the expected response: " + exception.getMessage());
 		}
 	}
 
