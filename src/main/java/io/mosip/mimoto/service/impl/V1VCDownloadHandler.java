@@ -46,6 +46,13 @@ public class V1VCDownloadHandler implements VCDownloadHandler {
     @Override
     public VCCredentialResponse downloadCredential(IssuerDTO issuerDTO, String credentialConfigurationId, CredentialIssuerWellKnownResponse credentialIssuerWellKnownResponse, TokenResponseDTO tokenResponse, String walletId, String base64Key, boolean isLoginFlow, String dPoPProof) throws CredentialProcessingException, InvalidCredentialResourceException, ExternalServiceUnavailableException {
 
+        if (credentialIssuerWellKnownResponse.getCredentialConfigurationsSupported() == null
+                || credentialConfigurationId == null
+                || !credentialIssuerWellKnownResponse.getCredentialConfigurationsSupported().containsKey(credentialConfigurationId)) {
+            log.error("Unsupported credentialConfigurationId: {} for issuerId: {}", credentialConfigurationId, issuerDTO.getIssuer_id());
+            throw new InvalidRequestException(INVALID_REQUEST.getErrorCode(), "Unsupported credential_configuration_id: " + credentialConfigurationId);
+        }
+
         V1VCCredentialRequest vcCredentialRequest = buildCredentialRequest(issuerDTO, credentialConfigurationId, credentialIssuerWellKnownResponse, walletId, base64Key, isLoginFlow);
 
         String credentialEndpoint = credentialIssuerWellKnownResponse.getCredentialEndPoint();
@@ -87,6 +94,8 @@ public class V1VCDownloadHandler implements VCDownloadHandler {
     private V1VCCredentialRequest buildCredentialRequest(IssuerDTO issuerDTO, String credentialConfigurationId, CredentialIssuerWellKnownResponse wellKnownResponse, String walletId, String base64Key, boolean isLoginFlow) throws CredentialProcessingException {
         try {
             return v1CredentialRequestService.buildRequest(issuerDTO, credentialConfigurationId, wellKnownResponse, walletId, base64Key, isLoginFlow);
+        } catch (InvalidRequestException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Failed to generate V1 VC credential request for issuerId: {}", issuerDTO.getIssuer_id(), e);
             throw new CredentialProcessingException(CREDENTIAL_DOWNLOAD_EXCEPTION.getErrorCode(), REQUEST_BUILD_FAILURE_MESSAGE, e);

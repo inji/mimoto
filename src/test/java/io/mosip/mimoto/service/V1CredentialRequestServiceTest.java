@@ -3,6 +3,7 @@ package io.mosip.mimoto.service;
 import io.mosip.mimoto.constant.SigningAlgorithm;
 import io.mosip.mimoto.dto.IssuerDTO;
 import io.mosip.mimoto.dto.mimoto.*;
+import io.mosip.mimoto.exception.InvalidRequestException;
 import io.mosip.mimoto.util.RestApiClient;
 import io.mosip.mimoto.util.SigningKeyUtil;
 import org.junit.jupiter.api.AfterEach;
@@ -226,6 +227,26 @@ class V1CredentialRequestServiceTest {
     void shouldReturnCorrectSigningAlgorithmsPriorityOrder() {
         assertEquals(4, service.getSigningAlgorithmsPriorityOrder().size());
         assertTrue(service.getSigningAlgorithmsPriorityOrder().contains("ED25519"));
+    }
+
+    @Test
+    void shouldThrowInvalidRequestExceptionWhenCredentialConfigurationIdIsNotSupported() {
+        InvalidRequestException exception = assertThrows(InvalidRequestException.class, () ->
+                service.buildRequest(issuerDTO, "UnsupportedCredentialId", wellKnownResponse, null, null, false));
+
+        assertEquals("invalid_request", exception.getErrorCode());
+        assertTrue(exception.getMessage().contains("Unsupported credential_configuration_id: UnsupportedCredentialId"));
+        verifyNoInteractions(restApiClient, keyPairService);
+    }
+
+    @Test
+    void shouldThrowInvalidRequestExceptionWhenCredentialConfigurationsSupportedIsNull() {
+        wellKnownResponse.setCredentialConfigurationsSupported(null);
+
+        assertThrows(InvalidRequestException.class, () ->
+                service.buildRequest(issuerDTO, CREDENTIAL_CONFIG_ID, wellKnownResponse, null, null, false));
+
+        verifyNoInteractions(restApiClient, keyPairService);
     }
 
     @Test
