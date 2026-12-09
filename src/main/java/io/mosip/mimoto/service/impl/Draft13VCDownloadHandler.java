@@ -36,9 +36,18 @@ public class Draft13VCDownloadHandler implements VCDownloadHandler {
 
     @Override
     public VCCredentialResponse downloadCredential(IssuerDTO issuerDTO, String credentialConfigurationId, CredentialIssuerWellKnownResponse credentialIssuerWellKnownResponse, TokenResponseDTO tokenResponse, String walletId, String base64Key, boolean isLoginFlow, String dPoPProof) throws CredentialProcessingException, InvalidCredentialResourceException, ExternalServiceUnavailableException {
+        if (credentialIssuerWellKnownResponse.getCredentialConfigurationsSupported() == null
+                || credentialConfigurationId == null
+                || !credentialIssuerWellKnownResponse.getCredentialConfigurationsSupported().containsKey(credentialConfigurationId)) {
+            log.error("Unsupported credentialConfigurationId: {} for issuerId: {}", credentialConfigurationId, issuerDTO.getIssuer_id());
+            throw new InvalidRequestException(INVALID_REQUEST.getErrorCode(), "Unsupported credential_configuration_id: " + credentialConfigurationId);
+        }
+
         Draft13VCCredentialRequest vcCredentialRequest;
         try {
             vcCredentialRequest = draft13CredentialRequestService.buildRequest(issuerDTO, credentialConfigurationId, credentialIssuerWellKnownResponse, tokenResponse.getC_nonce(), walletId, base64Key, isLoginFlow);
+        } catch (InvalidRequestException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Failed to generate VC credential request for issuerId: {}", issuerDTO.getIssuer_id(), e);
             throw new CredentialProcessingException(CREDENTIAL_DOWNLOAD_EXCEPTION.getErrorCode(), "Unable to generate credential request", e);

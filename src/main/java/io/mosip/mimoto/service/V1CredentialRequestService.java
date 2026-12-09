@@ -3,6 +3,7 @@ package io.mosip.mimoto.service;
 import io.mosip.mimoto.constant.SigningAlgorithm;
 import io.mosip.mimoto.dto.IssuerDTO;
 import io.mosip.mimoto.dto.mimoto.*;
+import io.mosip.mimoto.exception.InvalidRequestException;
 import io.mosip.mimoto.util.RestApiClient;
 import io.mosip.mimoto.util.SigningKeyUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -14,6 +15,7 @@ import java.security.KeyPair;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import static io.mosip.mimoto.exception.ErrorConstants.INVALID_REQUEST;
 import static io.mosip.mimoto.util.IssuerConfigUtil.requiresProof;
 
 @Service
@@ -34,7 +36,12 @@ public class V1CredentialRequestService {
 
     public V1VCCredentialRequest buildRequest(IssuerDTO issuerDTO, String credentialConfigurationId, CredentialIssuerWellKnownResponse wellKnownResponse, String walletId, String base64EncodedWalletKey, boolean isLoginFlow) throws Exception {
 
-        CredentialsSupportedResponse credentialsSupportedResponse = wellKnownResponse.getCredentialConfigurationsSupported().get(credentialConfigurationId);
+        CredentialsSupportedResponse credentialsSupportedResponse = wellKnownResponse.getCredentialConfigurationsSupported() == null
+                ? null : wellKnownResponse.getCredentialConfigurationsSupported().get(credentialConfigurationId);
+
+        if (credentialsSupportedResponse == null) {
+            throw new InvalidRequestException(INVALID_REQUEST.getErrorCode(), "Unsupported credential_configuration_id: " + credentialConfigurationId);
+        }
 
         if (requiresProof(credentialsSupportedResponse)) {
             return buildRequestWithProof(issuerDTO, credentialConfigurationId, credentialsSupportedResponse, wellKnownResponse, walletId, base64EncodedWalletKey, isLoginFlow);

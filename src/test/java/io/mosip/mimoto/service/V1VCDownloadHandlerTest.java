@@ -172,6 +172,47 @@ class V1VCDownloadHandlerTest {
     }
 
     @Test
+    void shouldThrowInvalidRequestExceptionWhenCredentialConfigurationIdIsNotSupported() {
+        InvalidRequestException exception = assertThrows(InvalidRequestException.class, () ->
+                handler.downloadCredential(issuerDTO, "UnsupportedCredentialId",
+                        wellKnownResponse, tokenResponse, null, null, false, null));
+
+        assertEquals("invalid_request", exception.getErrorCode());
+        assertTrue(exception.getMessage().contains("Unsupported credential_configuration_id: UnsupportedCredentialId"));
+        verifyNoInteractions(v1CredentialRequestService, credentialApiClient);
+    }
+
+    @Test
+    void shouldThrowInvalidRequestExceptionWhenCredentialConfigurationIdIsNull() {
+        assertThrows(InvalidRequestException.class, () ->
+                handler.downloadCredential(issuerDTO, null,
+                        wellKnownResponse, tokenResponse, null, null, false, null));
+
+        verifyNoInteractions(v1CredentialRequestService, credentialApiClient);
+    }
+
+    @Test
+    void shouldThrowInvalidRequestExceptionWhenCredentialConfigurationsSupportedIsNull() {
+        wellKnownResponse.setCredentialConfigurationsSupported(null);
+
+        assertThrows(InvalidRequestException.class, () ->
+                handler.downloadCredential(issuerDTO, CREDENTIAL_CONFIG_ID,
+                        wellKnownResponse, tokenResponse, null, null, false, null));
+
+        verifyNoInteractions(v1CredentialRequestService, credentialApiClient);
+    }
+
+    @Test
+    void shouldRethrowInvalidRequestExceptionFromRequestServiceWithoutWrapping() throws Exception {
+        when(v1CredentialRequestService.buildRequest(any(), anyString(), any(), any(), any(), anyBoolean()))
+                .thenThrow(new InvalidRequestException("invalid_request", "Unsupported credential_configuration_id: x"));
+
+        assertThrows(InvalidRequestException.class, () ->
+                handler.downloadCredential(issuerDTO, CREDENTIAL_CONFIG_ID,
+                        wellKnownResponse, tokenResponse, null, null, false, null));
+    }
+
+    @Test
     void shouldRetryWithFreshNonceWhenFirstAttemptReturnsInvalidNonce() throws Exception {
         V1VCCredentialRequest firstRequest = buildRequest("jwt-token-1");
         V1VCCredentialRequest retryRequest = buildRequest("jwt-token-2");

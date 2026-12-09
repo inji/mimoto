@@ -32,6 +32,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -113,6 +114,43 @@ class Draft13VCDownloadHandlerTest {
         assertThrows(CredentialProcessingException.class, () ->
             handler.downloadCredential(issuerDTO, credentialConfigurationId, wellKnownResponse, tokenResponse, walletId, base64Key, isLoginFlow, null)
         );
+    }
+
+    @Test
+    void shouldThrowInvalidRequestExceptionWhenCredentialConfigurationIdIsNotSupported() {
+        InvalidRequestException exception = assertThrows(InvalidRequestException.class, () ->
+                handler.downloadCredential(issuerDTO, "UnsupportedCredentialId", wellKnownResponse, tokenResponse, "wallet-1", "base64-key", false, null));
+
+        assertEquals("invalid_request", exception.getErrorCode());
+        assertTrue(exception.getMessage().contains("Unsupported credential_configuration_id: UnsupportedCredentialId"));
+        verifyNoInteractions(credentialRequestService, credentialApiClient);
+    }
+
+    @Test
+    void shouldThrowInvalidRequestExceptionWhenCredentialConfigurationIdIsNull() {
+        assertThrows(InvalidRequestException.class, () ->
+                handler.downloadCredential(issuerDTO, null, wellKnownResponse, tokenResponse, "wallet-1", "base64-key", false, null));
+
+        verifyNoInteractions(credentialRequestService, credentialApiClient);
+    }
+
+    @Test
+    void shouldThrowInvalidRequestExceptionWhenCredentialConfigurationsSupportedIsNull() {
+        wellKnownResponse.setCredentialConfigurationsSupported(null);
+
+        assertThrows(InvalidRequestException.class, () ->
+                handler.downloadCredential(issuerDTO, "config-1", wellKnownResponse, tokenResponse, "wallet-1", "base64-key", false, null));
+
+        verifyNoInteractions(credentialRequestService, credentialApiClient);
+    }
+
+    @Test
+    void shouldRethrowInvalidRequestExceptionFromRequestServiceWithoutWrapping() throws Exception {
+        when(credentialRequestService.buildRequest(any(), anyString(), any(), anyString(), anyString(), anyString(), anyBoolean()))
+                .thenThrow(new InvalidRequestException("invalid_request", "Unsupported credential_configuration_id: x"));
+
+        assertThrows(InvalidRequestException.class, () ->
+                handler.downloadCredential(issuerDTO, "config-1", wellKnownResponse, tokenResponse, "wallet-1", "base64-key", false, null));
     }
 
     @Test
