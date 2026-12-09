@@ -5,7 +5,7 @@ SubmitPresentation:
       uniqueIdentifier: TC_Mimoto_SubmitPresentation_01
       role: userDefinedCookie
       restMethod: patch
-      additionalDependencies: TC_Mimoto_UnlockWallet_01
+      additionalDependencies: TC_Mimoto_UnlockWallet_01,TC_Mimoto_GetCredentialsForPresentation_01
       inputTemplate: mimoto/LoginFlow/Presentations/SubmitPresentation/SubmitPresentation
       outputTemplate: mimoto/error2
       input: '{

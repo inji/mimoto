@@ -7,6 +7,7 @@ import java.util.Map;
 
 import org.apache.log4j.Level;
 import org.apache.log4j.Logger;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.testng.ITest;
 import org.testng.ITestContext;
@@ -179,10 +180,16 @@ public class GetWithParam extends MimotoUtil implements ITest {
 
 				ouputValid = new HashMap<>();
 				ouputValid.put(GlobalConstants.EXPECTED_VS_ACTUAL, List.of(customResponse));
+			} else if (testCaseName.equals("Mimoto_GetWallets_PermanentlyLocked_Smoke")) {
+				String expectedWallet = MimotoUtil.inputstringKeyWordHandeler(testCaseDTO.getOutput(), testCaseName);
+				ouputValid = validateWalletStatus(response.asString(), expectedWallet, testCaseDTO,
+						response.getStatusCode());
 			} else {
 				ouputValid = OutputValidationUtil.doJsonOutputValidation(response.asString(), outputJson, testCaseDTO,
 						response.getStatusCode());
 				if (testCaseName.contains("MockIssuerWellKnown")) {
+					validateCredentialConfigurations(response.asString(), outputJson, testCaseDTO,
+							response.getStatusCode());
 					OutputValidationDto statusValidation = customStatusCodeResponse(
 							String.valueOf(response.getStatusCode()), "200");
 					ouputValid.computeIfAbsent(GlobalConstants.EXPECTED_VS_ACTUAL,
@@ -193,6 +200,56 @@ public class GetWithParam extends MimotoUtil implements ITest {
 			Reporter.log(ReportUtil.getOutputValidationReport(ouputValid));
 			if (!OutputValidationUtil.publishOutputResult(ouputValid))
 				throw new AdminTestException("Failed at output validation");
+		}
+	}
+
+	private void validateCredentialConfigurations(String actualJson, String expectedJson, TestCaseDTO testCaseDTO,
+			int responseStatusCode) throws AdminTestException {
+		try {
+			JSONObject actualConfigurations = new JSONObject(actualJson)
+					.getJSONObject("credential_configurations_supported");
+			JSONObject expectedConfigurations = new JSONObject(expectedJson)
+					.getJSONObject("credential_configurations_supported");
+
+			for (String configurationId : expectedConfigurations.keySet()) {
+				if (!actualConfigurations.has(configurationId)) {
+					throw new AdminTestException("Missing credential configuration: " + configurationId);
+				}
+				JSONObject expectedConfiguration = expectedConfigurations.getJSONObject(configurationId);
+				JSONObject actualConfiguration = actualConfigurations.getJSONObject(configurationId);
+				Map<String, List<OutputValidationDto>> validation = OutputValidationUtil.doJsonOutputValidation(
+						actualConfiguration.toString(), expectedConfiguration.toString(), testCaseDTO,
+						responseStatusCode);
+				Reporter.log(ReportUtil.getOutputValidationReport(validation));
+				if (!OutputValidationUtil.publishOutputResult(validation)) {
+					throw new AdminTestException("Credential configuration validation failed: " + configurationId);
+				}
+			}
+		} catch (AdminTestException exception) {
+			throw exception;
+		} catch (Exception exception) {
+			throw new AdminTestException("Unable to validate credential configurations: " + exception.getMessage());
+		}
+	}
+
+	private Map<String, List<OutputValidationDto>> validateWalletStatus(String actualJson, String expectedJson,
+			TestCaseDTO testCaseDTO, int responseStatusCode) throws AdminTestException {
+		try {
+			JSONObject expected = new JSONObject(expectedJson);
+			String expectedWalletId = expected.getString("walletId");
+			JSONArray wallets = new JSONArray(actualJson);
+			for (int index = 0; index < wallets.length(); index++) {
+				JSONObject wallet = wallets.getJSONObject(index);
+				if (expectedWalletId.equals(wallet.optString("walletId"))) {
+					return OutputValidationUtil.doJsonOutputValidation(wallet.toString(), expected.toString(), testCaseDTO,
+							responseStatusCode);
+				}
+			}
+			throw new AdminTestException("Wallet list did not contain the expected wallet: " + expectedWalletId);
+		} catch (AdminTestException exception) {
+			throw exception;
+		} catch (Exception exception) {
+			throw new AdminTestException("Unable to validate wallet status: " + exception.getMessage());
 		}
 	}
 

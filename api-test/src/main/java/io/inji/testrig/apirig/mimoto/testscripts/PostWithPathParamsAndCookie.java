@@ -30,6 +30,7 @@ import io.restassured.response.Response;
 
 public class PostWithPathParamsAndCookie extends MimotoUtil implements ITest {
 	private static final Logger logger = Logger.getLogger(PostWithPathParamsAndCookie.class);
+	private static final long SESSION_KEEP_ALIVE_INTERVAL_MILLIS = 5 * 60 * 1000L;
 	protected String testCaseName = "";
 	public String pathParams = null;
 	Response response  = null;
@@ -108,6 +109,9 @@ public class PostWithPathParamsAndCookie extends MimotoUtil implements ITest {
 			// minutes), since WalletUnlockService rejects further attempts with "temporarily_locked" until the
 			// lock actually expires — no amount of rapid-fire calls can skip this.
 			int maxAttemptsPerCycle = MimotoConfigManager.getMaxFailedAttemptsAllowedPerCycle();
+			if (maxAttemptsPerCycle <= 1) {
+				throw new SkipException("The last-attempt warning is not reachable when only one failed attempt is allowed per lock cycle");
+			}
 			int maxLockCycles = MimotoConfigManager.getMaxLockCyclesAllowed();
 			long waitMillis = (MimotoConfigManager.getRetryBlockedUntilMinutes() * 60 * 1000L) + 5000L;
 
@@ -122,14 +126,9 @@ public class PostWithPathParamsAndCookie extends MimotoUtil implements ITest {
 							pathParams
 					);
 				}
-				try {
-					logger.info("Waiting " + waitMillis + " ms for temporary wallet lock (cycle " + (cycle + 1)
-							+ " of " + (maxLockCycles - 1) + ") to expire before continuing lockout drive");
-					Thread.sleep(waitMillis);
-				} catch (InterruptedException e) {
-					logger.error(e.getMessage());
-					Thread.currentThread().interrupt();
-				}
+				logger.info("Waiting " + waitMillis + " ms for temporary wallet lock (cycle " + (cycle + 1)
+						+ " of " + (maxLockCycles - 1) + ") to expire before continuing lockout drive");
+				waitForTemporaryLockToExpire(waitMillis, inputJson, testCaseDTO);
 			}
 
 			// Now in the final cycle: consume (N - 2) wrong attempts so that this test's own
@@ -177,6 +176,39 @@ public class PostWithPathParamsAndCookie extends MimotoUtil implements ITest {
 		if (!OutputValidationUtil.publishOutputResult(ouputValid)) {
 			throw new AdminTestException("Failed at output validation");
 		}
+	}
+
+	private void waitForTemporaryLockToExpire(long waitMillis, String inputJson, TestCaseDTO testCaseDTO)
+			throws AdminTestException, AuthenticationTestException, SecurityXSSException {
+		long remainingMillis = waitMillis;
+		while (remainingMillis > 0) {
+			long sleepMillis = Math.min(remainingMillis, SESSION_KEEP_ALIVE_INTERVAL_MILLIS);
+			try {
+				Thread.sleep(sleepMillis);
+			} catch (InterruptedException exception) {
+				Thread.currentThread().interrupt();
+				throw new AdminTestException("Interrupted while waiting for the temporary wallet lock to expire");
+			}
+
+			remainingMillis -= sleepMillis;
+			if (remainingMillis > 0) {
+				Response keepAliveResponse = getWithPathParamAndCookie(
+						ApplnURI + getWalletsEndpoint(testCaseDTO.getEndPoint()),
+						inputJson,
+						COOKIENAME,
+						testCaseDTO.getRole(),
+						testCaseDTO.getTestCaseName()
+				);
+				if (keepAliveResponse.getStatusCode() < 200 || keepAliveResponse.getStatusCode() >= 300) {
+					throw new AdminTestException("Unable to keep the authenticated session active while waiting for the wallet lock to expire");
+				}
+			}
+		}
+	}
+
+	private String getWalletsEndpoint(String unlockEndpoint) {
+		int walletsPathIndex = unlockEndpoint.indexOf("/wallets");
+		return walletsPathIndex >= 0 ? unlockEndpoint.substring(0, walletsPathIndex) + "/wallets" : "/v1/mimoto/wallets";
 	}
 
 

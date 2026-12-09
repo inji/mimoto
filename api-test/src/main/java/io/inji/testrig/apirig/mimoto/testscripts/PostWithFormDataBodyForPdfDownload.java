@@ -138,11 +138,11 @@ public class PostWithFormDataBodyForPdfDownload extends MimotoUtil implements IT
 			}
 		}
 		 
-		if (pdf != null && (new String(pdf).contains("errors") || pdfAsText == null)) {
+		boolean responseHasErrors = downloadResponseReported && pdf != null
+				&& OutputValidationUtil.doesResponseHasErrors(new String(pdf, StandardCharsets.UTF_8));
+		if (responseHasErrors || pdfAsText == null) {
 			Reporter.log("Not able to download issuer credential");
-			if (!testCaseName.contains("_Neg")) {
-				throw new AdminTestException("Not able to download issuer credential");
-			}
+			throw new AdminTestException("Expected a credential PDF but received an error response");
 		} else {
 			validateCredentialPdf(testCaseDTO, inputJson);
 			GlobalMethods.reportResponse(null, ApplnURI + testCaseDTO.getEndPoint(), pdfAsText);

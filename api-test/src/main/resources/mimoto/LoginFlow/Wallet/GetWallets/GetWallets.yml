@@ -64,5 +64,6 @@ GetWallets:
       	"cookieName": "SESSION"
 }'
       output: '{
+      "walletId": "$ID:CreateWallet_ForLockoutTesting_Smoke_sid_walletId$",
       "walletStatus": "permanently_locked"
 }'
