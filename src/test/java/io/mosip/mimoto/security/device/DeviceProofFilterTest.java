@@ -9,6 +9,9 @@ import io.mosip.mimoto.service.device.DeviceProofVerifier;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,7 +22,9 @@ import org.springframework.web.bind.annotation.RestController;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -46,11 +51,15 @@ public class DeviceProofFilterTest {
         meters = new SimpleMeterRegistry();
     }
 
-    private MockMvc mvc(Mode mode) {
+    private DeviceProofFilter filter(Mode mode) {
         DeviceIntegrityProperties properties = new DeviceIntegrityProperties();
         properties.setMode(mode);
+        return new DeviceProofFilter(verifier, properties, meters);
+    }
+
+    private MockMvc mvc(Mode mode) {
         return MockMvcBuilders.standaloneSetup(new EchoTokenController())
-                .addFilters(new DeviceProofFilter(verifier, properties, meters))
+                .addFilters(filter(mode))
                 .build();
     }
 
@@ -122,5 +131,75 @@ public class DeviceProofFilterTest {
                         .content("code=" + "a".repeat(70 * 1024)))
                 .andExpect(status().isPayloadTooLarge());
         verifyNoInteractions(verifier);
+    }
+
+    @Test
+    public void should_passOversizedBodyIntactAndRecord_when_monitor() throws Exception {
+        // padding first, so the controller only sees code if the whole body reached it
+        String oversized = "pad=" + "a".repeat(70 * 1024) + "&" + FORM;
+
+        mvc(Mode.MONITOR).perform(post("/v2/get-token/issuerX").contentType(MediaType.APPLICATION_FORM_URLENCODED).content(oversized))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("abc+1"));
+        verifyNoInteractions(verifier);
+        assertEquals(1, count("monitor", "request_too_large"));
+    }
+
+    @Test
+    public void should_passWholeChunkedOversizedBody_when_monitor() throws Exception {
+        byte[] oversized = ("pad=" + "a".repeat(70 * 1024) + "&" + FORM).getBytes(StandardCharsets.UTF_8);
+        MockHttpServletRequest chunked = new MockHttpServletRequest("POST", "/v2/get-token/issuerX") {
+            @Override
+            public long getContentLengthLong() {
+                return -1;
+            }
+        };
+        chunked.setContentType(MediaType.APPLICATION_FORM_URLENCODED_VALUE);
+        chunked.setContent(oversized);
+        MockFilterChain chain = new MockFilterChain();
+
+        filter(Mode.MONITOR).doFilter(chunked, new MockHttpServletResponse(), chain);
+
+        assertArrayEquals(oversized, chain.getRequest().getInputStream().readAllBytes());
+        verifyNoInteractions(verifier);
+    }
+
+    @Test
+    public void should_return413_when_enforceAndChunkedBodyIsOversized() throws Exception {
+        MockHttpServletRequest chunked = new MockHttpServletRequest("POST", "/v2/get-token/issuerX") {
+            @Override
+            public long getContentLengthLong() {
+                return -1;
+            }
+        };
+        chunked.setContentType(MediaType.APPLICATION_FORM_URLENCODED_VALUE);
+        chunked.setContent(("code=" + "a".repeat(70 * 1024)).getBytes(StandardCharsets.UTF_8));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        filter(Mode.ENFORCE).doFilter(chunked, response, chain);
+
+        assertEquals(413, response.getStatus());
+        assertNull(chain.getRequest());
+    }
+
+    @Test
+    public void should_return400_when_enforceAndFormEncodingIsMalformed() throws Exception {
+        // %ZZ is not a valid percent-encoded byte
+        mvc(Mode.ENFORCE).perform(post("/v2/get-token/issuerX").contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .content(FORM + "&bad=%ZZ"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("invalid_request"));
+        verifyNoInteractions(verifier);
+    }
+
+    @Test
+    public void should_passValidPairsAndRecord_when_monitorAndFormEncodingIsMalformed() throws Exception {
+        mvc(Mode.MONITOR).perform(post("/v2/get-token/issuerX").contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .content(FORM + "&bad=%ZZ"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("abc+1"));
+        verifyNoInteractions(verifier);
+        assertEquals(1, count("monitor", "malformed_request"));
     }
 }

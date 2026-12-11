@@ -17,6 +17,7 @@ import org.springframework.http.MediaType;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.Map;
 
 /**
@@ -51,17 +52,21 @@ public class DeviceProofFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        CachedBodyRequest cached;
-        try {
-            cached = new CachedBodyRequest(request, MAX_BODY_BYTES);
-        } catch (IOException e) {
-            record("request_too_large");
-            if (mode == Mode.ENFORCE) {
-                reject(response, HttpStatus.PAYLOAD_TOO_LARGE, ErrorConstants.INVALID_REQUEST);
-                return;
+        if (request.getContentLengthLong() > MAX_BODY_BYTES) {
+            skipCheck("request_too_large", HttpStatus.PAYLOAD_TOO_LARGE, request, response, chain);
+            return;
+        }
+        byte[] body = request.getInputStream().readNBytes(MAX_BODY_BYTES + 1);
+        if (body.length > MAX_BODY_BYTES) {
+            if (mode != Mode.ENFORCE) {
+                body = concat(body, request.getInputStream().readAllBytes());
             }
-            log.warn("Device proof not checked: {}", e.getMessage());
-            chain.doFilter(request, response);
+            skipCheck("request_too_large", HttpStatus.PAYLOAD_TOO_LARGE, new CachedBodyRequest(request, body), response, chain);
+            return;
+        }
+        CachedBodyRequest cached = new CachedBodyRequest(request, body);
+        if (cached.hasMalformedParameters()) {
+            skipCheck("malformed_request", HttpStatus.BAD_REQUEST, cached, response, chain);
             return;
         }
 
@@ -86,6 +91,24 @@ public class DeviceProofFilter extends OncePerRequestFilter {
             }
         }
         chain.doFilter(cached, response);
+    }
+
+    /** Enforce rejects requests that cannot be checked; monitor records them and passes them on unchanged. */
+    private void skipCheck(String outcome, HttpStatus status, HttpServletRequest forward, HttpServletResponse response,
+                           FilterChain chain) throws IOException, ServletException {
+        record(outcome);
+        if (mode == Mode.ENFORCE) {
+            reject(response, status, ErrorConstants.INVALID_REQUEST);
+            return;
+        }
+        log.warn("Device proof not checked ({} mode): {}", mode, outcome);
+        chain.doFilter(forward, response);
+    }
+
+    private static byte[] concat(byte[] head, byte[] tail) {
+        byte[] all = Arrays.copyOf(head, head.length + tail.length);
+        System.arraycopy(tail, 0, all, head.length, tail.length);
+        return all;
     }
 
     private void record(String outcome) {

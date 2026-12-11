@@ -114,13 +114,15 @@ end
 
 On `401 device_not_registered` (for example after mimoto's data was reset), the wallet should register again once and retry.
 
+A get-token body over 64 KiB, or with malformed form encoding, cannot be checked. In `enforce` it is rejected with `413 invalid_request` or `400 invalid_request`; in `monitor` it is recorded (`request_too_large`, `malformed_request`) and passed on unchanged.
+
 ## API Reference
 
 | Endpoint | Success | Errors |
 |---|---|---|
 | `GET /device/nonce` | `200 { nonce, expires_in }`, `Cache-Control: no-store` | |
 | `POST /device/register` | `201`, no body | `400 invalid_request`, `400 invalid_nonce`, `400 attestation_failed`, `403 device_revoked`, `503 server_unavailable` |
-| `POST /get-token/{issuer}`, `POST /v2/get-token/{issuer}` (enforce mode) | Unchanged | `401 invalid_device_proof`, `401 device_not_registered`, `401 device_revoked`, `413 invalid_request`, `503 server_unavailable` |
+| `POST /get-token/{issuer}`, `POST /v2/get-token/{issuer}` (enforce mode) | Unchanged | `400 invalid_request`, `401 invalid_device_proof`, `401 device_not_registered`, `401 device_revoked`, `413 invalid_request`, `503 server_unavailable` |
 
 Errors use `{ "error": "<code>", "error_description": "<message>" }`.
 

@@ -8,7 +8,6 @@ import org.springframework.http.MediaType;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.URLDecoder;
 import java.nio.charset.Charset;
@@ -28,19 +27,20 @@ class CachedBodyRequest extends HttpServletRequestWrapper {
 
     private final byte[] body;
     private final Map<String, String[]> parameters;
+    private boolean malformedParameters;
 
-    CachedBodyRequest(HttpServletRequest request, int maxBodyBytes) throws IOException {
+    CachedBodyRequest(HttpServletRequest request, byte[] body) {
         super(request);
-        byte[] read = request.getInputStream().readNBytes(maxBodyBytes + 1);
-        if (read.length > maxBodyBytes) {
-            throw new IOException("Request body exceeds " + maxBodyBytes + " bytes");
-        }
-        this.body = read;
+        this.body = body;
         this.parameters = Collections.unmodifiableMap(parseParameters(request));
     }
 
     byte[] body() {
         return body;
+    }
+
+    boolean hasMalformedParameters() {
+        return malformedParameters;
     }
 
     private Map<String, String[]> parseParameters(HttpServletRequest request) {
@@ -55,7 +55,7 @@ class CachedBodyRequest extends HttpServletRequestWrapper {
         return result;
     }
 
-    private static void addPairs(Map<String, List<String>> values, String encoded, Charset charset) {
+    private void addPairs(Map<String, List<String>> values, String encoded, Charset charset) {
         if (encoded == null || encoded.isEmpty()) {
             return;
         }
@@ -64,9 +64,13 @@ class CachedBodyRequest extends HttpServletRequestWrapper {
                 continue;
             }
             int eq = pair.indexOf('=');
-            String name = URLDecoder.decode(eq < 0 ? pair : pair.substring(0, eq), charset);
-            String value = eq < 0 ? "" : URLDecoder.decode(pair.substring(eq + 1), charset);
-            values.computeIfAbsent(name, k -> new ArrayList<>()).add(value);
+            try {
+                String name = URLDecoder.decode(eq < 0 ? pair : pair.substring(0, eq), charset);
+                String value = eq < 0 ? "" : URLDecoder.decode(pair.substring(eq + 1), charset);
+                values.computeIfAbsent(name, k -> new ArrayList<>()).add(value);
+            } catch (IllegalArgumentException e) {
+                malformedParameters = true;
+            }
         }
     }
 
