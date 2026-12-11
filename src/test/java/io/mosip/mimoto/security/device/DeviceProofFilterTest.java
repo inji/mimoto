@@ -113,6 +113,7 @@ public class DeviceProofFilterTest {
                 .andExpect(jsonPath("$.issuer").value("issuerX"))
                 .andExpect(jsonPath("$.code").value("abc+1"))
                 .andExpect(jsonPath("$.redirect_uri").value("io.mosip.residentapp.inji://oauthredirect"));
+        verify(verifier).verify(eq("the-proof"), eq("POST"), eq("/v2/get-token/issuerX"), eq(FORM.getBytes(StandardCharsets.UTF_8)));
         assertEquals(1, count("enforce", "valid"));
     }
 

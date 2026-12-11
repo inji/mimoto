@@ -22,7 +22,15 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Date;
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -107,6 +115,31 @@ public class DeviceProofVerifierTest {
         verifier.verify(proof, "POST", PATH, BODY);
 
         assertRejected("invalid_device_proof", proof, BODY);
+    }
+
+    @Test
+    public void should_acceptExactlyOnce_when_sameProofVerifiedConcurrently() throws Exception {
+        String proof = proof(c -> { });
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        Callable<String> attempt = () -> {
+            start.await();
+            try {
+                verifier.verify(proof, "POST", PATH, BODY);
+                return "accepted";
+            } catch (DeviceIntegrityException e) {
+                return e.getErrorCode();
+            }
+        };
+        Future<String> first = pool.submit(attempt);
+        Future<String> second = pool.submit(attempt);
+
+        start.countDown();
+        List<String> outcomes = List.of(first.get(5, TimeUnit.SECONDS), second.get(5, TimeUnit.SECONDS));
+        pool.shutdown();
+
+        assertEquals(1, Collections.frequency(outcomes, "accepted"));
+        assertEquals(1, Collections.frequency(outcomes, "invalid_device_proof"));
     }
 
     @Test
