@@ -66,7 +66,7 @@ public class DeviceRegistrationService {
         }
         Map<String, Object> verdict = verifier.verify(attestation, integrityNonce(nonce, thumbprint));
 
-        DeviceRegistration registration = repository.findById(thumbprint).orElse(null);
+        DeviceRegistration registration = repository.findByIdForUpdate(thumbprint).orElse(null);
         if (registration == null) {
             registration = new DeviceRegistration();
             registration.setJwkThumbprint(thumbprint);

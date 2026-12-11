@@ -38,7 +38,7 @@ public class DeviceRegistrationServiceTest {
     public void setUp() throws Exception {
         nonceService = new DeviceNonceService(new InMemoryDeviceNonceStore(), new DeviceIntegrityProperties());
         repository = mock(DeviceRegistrationRepository.class);
-        when(repository.findById(anyString())).thenReturn(Optional.empty());
+        when(repository.findByIdForUpdate(anyString())).thenReturn(Optional.empty());
         verifier = mock(PlatformAttestationVerifier.class);
         when(verifier.platform()).thenReturn(DevicePlatform.ANDROID);
         when(verifier.verify(anyString(), anyString())).thenReturn(Map.of("appRecognitionVerdict", "PLAY_RECOGNIZED"));
@@ -80,7 +80,7 @@ public class DeviceRegistrationServiceTest {
         DeviceRegistration existing = new DeviceRegistration();
         existing.setJwkThumbprint(deviceKey.computeThumbprint().toString());
         existing.setStatus(DeviceRegistrationStatus.ACTIVE);
-        when(repository.findById(existing.getJwkThumbprint())).thenReturn(Optional.of(existing));
+        when(repository.findByIdForUpdate(existing.getJwkThumbprint())).thenReturn(Optional.of(existing));
 
         service.register(DevicePlatform.ANDROID, nonceService.issue(), publicJwk(), "integrity-token");
 
@@ -89,11 +89,19 @@ public class DeviceRegistrationServiceTest {
     }
 
     @Test
+    public void should_readTheRegistrationWithARowLock_when_registering() throws Exception {
+        service.register(DevicePlatform.ANDROID, nonceService.issue(), publicJwk(), "integrity-token");
+
+        verify(repository).findByIdForUpdate(deviceKey.computeThumbprint().toString());
+        verify(repository, never()).findById(anyString());
+    }
+
+    @Test
     public void should_rejectAndNotReactivate_when_deviceRevoked() throws Exception {
         DeviceRegistration revoked = new DeviceRegistration();
         revoked.setJwkThumbprint(deviceKey.computeThumbprint().toString());
         revoked.setStatus(DeviceRegistrationStatus.REVOKED);
-        when(repository.findById(revoked.getJwkThumbprint())).thenReturn(Optional.of(revoked));
+        when(repository.findByIdForUpdate(revoked.getJwkThumbprint())).thenReturn(Optional.of(revoked));
 
         DeviceIntegrityException e = assertThrows(DeviceIntegrityException.class,
                 () -> service.register(DevicePlatform.ANDROID, nonceService.issue(), publicJwk(), "integrity-token"));

@@ -2,7 +2,9 @@ package io.mosip.mimoto.repository;
 
 import io.mosip.mimoto.model.DeviceRegistration;
 import io.mosip.mimoto.model.DeviceRegistrationStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -10,9 +12,15 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Optional;
 
 @Repository
 public interface DeviceRegistrationRepository extends JpaRepository<DeviceRegistration, String> {
+
+    /** Reads a registration and locks its row until the transaction ends, so a revocation cannot be overwritten. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT d FROM DeviceRegistration d WHERE d.jwkThumbprint = :thumbprint")
+    Optional<DeviceRegistration> findByIdForUpdate(@Param("thumbprint") String thumbprint);
 
     /**
      * Records a device proof as seen, at most once per {@code threshold} window, so that
