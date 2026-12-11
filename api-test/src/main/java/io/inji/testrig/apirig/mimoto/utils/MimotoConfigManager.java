@@ -42,6 +42,14 @@ public class MimotoConfigManager extends ConfigManager{
 	public static int getMaxFailedAttemptsAllowedPerCycle() {
 		return Integer.parseInt(MimotoUtil.getValueFromMimotoActuator("https://github.com/inji/inji-config/mimoto-default.properties", "wallet.passcode.maxFailedAttemptsAllowedPerCycle"));
 	}
+
+	public static int getMaxLockCyclesAllowed() {
+		return Integer.parseInt(MimotoUtil.getValueFromMimotoActuator("https://github.com/inji/inji-config/mimoto-default.properties", "wallet.passcode.maxLockCyclesAllowed"));
+	}
+
+	public static long getRetryBlockedUntilMinutes() {
+		return Long.parseLong(MimotoUtil.getValueFromMimotoActuator("https://github.com/inji/inji-config/mimoto-default.properties", "wallet.passcode.retryBlockedUntil"));
+	}
 	
 	public static List<String> getEnabledPlugins() {
 		return PluginUtil.parsePlugins(getOptionalProperty("runPlugin"));

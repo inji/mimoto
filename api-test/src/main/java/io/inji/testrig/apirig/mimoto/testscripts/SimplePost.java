@@ -156,6 +156,7 @@ public class SimplePost extends MimotoUtil implements ITest {
 				response = postWithBodyAndCookie(ApplnURI + testCaseDTO.getEndPoint(), inputJson, auditLogCheck,
 						COOKIENAME, testCaseDTO.getRole(), testCaseDTO.getTestCaseName(), sendEsignetToken);
 			}
+			rejectOtpErrorEnvelopeInPositiveCase(response);
 			Map<String, List<OutputValidationDto>> ouputValid = null;
 			if (testCaseName.contains("_StatusCode")) {
 
@@ -181,6 +182,15 @@ public class SimplePost extends MimotoUtil implements ITest {
 			}
 		}
 
+	}
+
+	private void rejectOtpErrorEnvelopeInPositiveCase(Response otpResponse) throws AdminTestException {
+		boolean positiveOtpCase = (testCaseName.startsWith("Mimoto_BindingOtp_")
+				|| testCaseName.startsWith("Mimoto_MimotoSendOTP_"))
+				&& !testCaseName.contains("_Neg");
+		if (positiveOtpCase && OutputValidationUtil.doesResponseHasErrors(otpResponse.asString())) {
+			throw new AdminTestException("OTP generation returned an error envelope in a positive case");
+		}
 	}
 
 	/**

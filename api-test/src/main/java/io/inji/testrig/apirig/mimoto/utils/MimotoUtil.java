@@ -528,6 +528,22 @@ public class MimotoUtil extends AdminTestUtil {
 		return ApplnURI.substring(startIndex, endIndex);
 	}
 
+	protected void waitForOtpExpiryIfRequired(String testCaseName) {
+		if (!testCaseName.contains("_eotp"))
+			return;
+
+		try {
+			long expiryMillis = Long.parseLong(properties.getProperty("expireOtpTime"));
+			logger.info("Waiting " + expiryMillis + " ms for OTP expiry");
+			Thread.sleep(expiryMillis);
+		} catch (NumberFormatException e) {
+			throw new IllegalStateException("Invalid expireOtpTime configuration", e);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException("Interrupted while waiting for OTP expiry", e);
+		}
+	}
+
 	private static String getClientIdForInjiVerify() {
 		String env_name = extractEnvironmentName();
 		return "decentralized_identifier:did:web:injiverify." + env_name + ".mosip.net:v1:verify";

@@ -777,3 +777,41 @@ BindingOtp:
     }
   ]
 }'
+
+   Mimoto_BindingOtp_Valid_UIN_Phone_Only_Smoke:
+      endPoint: /v1/mimoto/binding-otp
+      role: resident
+      description: Validate that the system sends OTP only through PHONE when PHONE is the only channel
+      uniqueIdentifier: TC_Mimoto_BindingOtp_37
+      checkOnlyStatusCodeInResponse: true
+      restMethod: post
+      validityCheckRequired: true
+      inputTemplate: mimoto/BindingOtp/BindingOtp
+      outputTemplate: mimoto/responseCode
+      input: '{
+      "requestTime": "$TIMESTAMP$",
+      "individualId": "$ID:AddIdentity_Binding_smoke_Pos_UIN$",
+      "otpChannels": [{channel: "PHONE"}]
+}'
+      output: '{
+      "responseCode": "200"
+}'
+
+   Mimoto_BindingOtp_Valid_UIN_Email_And_Phone_Smoke:
+      endPoint: /v1/mimoto/binding-otp
+      role: resident
+      description: Validate that the system sends OTP to both EMAIL and PHONE when both channels are specified
+      uniqueIdentifier: TC_Mimoto_BindingOtp_38
+      checkOnlyStatusCodeInResponse: true
+      restMethod: post
+      validityCheckRequired: true
+      inputTemplate: mimoto/BindingOtp/BindingOtp
+      outputTemplate: mimoto/responseCode
+      input: '{
+      "requestTime": "$TIMESTAMP$",
+      "individualId": "$ID:AddIdentity_Binding_smoke_Pos_UIN$",
+      "otpChannels": [{channel: "EMAIL"}, {channel: "PHONE"}]
+}'
+      output: '{
+      "responseCode": "200"
+}'

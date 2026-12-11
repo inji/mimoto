@@ -168,6 +168,13 @@
 			<class name="io.inji.testrig.apirig.mimoto.testscripts.SimplePost" />
 		</classes>
 	</test>
+	<test name="MimotoSendOTP">
+		<parameter name="ymlFile"
+				   value="mimoto/SendOTP/MimotoSendOTP.yml" />
+		<classes>
+			<class name="io.inji.testrig.apirig.mimoto.testscripts.SimplePost" />
+		</classes>
+	</test>
 	<test name="AidGetIndividualId">
 		<parameter name="ymlFile"
 				   value="mimoto/AidGetIndividualId/AidGetIndividualId.yml" />
@@ -215,7 +222,6 @@
 					name="io.inji.testrig.apirig.mimoto.testscripts.GetWithParam" />
 		</classes>
 	</test>
-
 	<test name="GoogleLoginToken">
 		<parameter name="ymlFile"
 				   value="mimoto/LoginFlow/Authorization/GoogleLoginToken/GoogleLoginToken.yml" />
@@ -288,6 +294,16 @@
 		<parameter name="headers" value="Accept-Language" />
 		<parameter name="ymlFile"
 			value="mimoto/LoginFlow/Presentations/RejectPresentation/RejectPresentation.yml" />
+		<parameter name="pathParams" value="walletId,presentationId" />
+		<classes>
+			<class
+				name="io.inji.testrig.apirig.mimoto.testscripts.PatchWithPathParamsBodyAndCookie" />
+		</classes>
+	</test>
+	<test name="SubmitPresentation">
+		<parameter name="headers" value="Accept-Language" />
+		<parameter name="ymlFile"
+			value="mimoto/LoginFlow/Presentations/SubmitPresentation/SubmitPresentation.yml" />
 		<parameter name="pathParams" value="walletId,presentationId" />
 		<classes>
 			<class

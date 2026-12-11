@@ -1,141 +1,99 @@
-RejectPresentation:
-   Mimoto_RejectPresentation_all_Valid_Smoke_sid:
+SubmitPresentation:
+   Mimoto_SubmitPresentation_InvalidCredentialId_Neg:
       endPoint: /v1/mimoto/wallets/{walletId}/presentations/{presentationId}
-      description: Verify that the request is rejected with an Invalid Request error
-      uniqueIdentifier: TC_Mimoto_RejectPresentation_01
+      description: Verify that submission fails when an invalid credential ID is provided
+      uniqueIdentifier: TC_Mimoto_SubmitPresentation_01
       role: userDefinedCookie
       restMethod: patch
-      checkErrorsOnlyInResponse: true
-      inputTemplate: mimoto/LoginFlow/Presentations/RejectPresentation/RejectPresentation
-      outputTemplate: mimoto/LoginFlow/Presentations/RejectPresentation/RejectPresentationResult
+      additionalDependencies: TC_Mimoto_UnlockWallet_01,TC_Mimoto_GetCredentialsForPresentation_01
+      inputTemplate: mimoto/LoginFlow/Presentations/SubmitPresentation/SubmitPresentation
+      outputTemplate: mimoto/error2
       input: '{
         "cookie": "$ID:GoogleLoginToken_all_Valid_Smoke_sessionCookie$",
         "cookieName": "SESSION",
         "walletId": "$ID:CreateWallet_all_Valid_Smoke_sid_walletId$",
         "presentationId": "$ID:VerifiablePresentationAuthorization_all_Valid_Smoke_sid_presentationId$",
-        "errorCode": "access_denied",
-        "errorMessage": "User denied authorization to share credentials"
+        "selectedCredentials": ["invalid-cred-123"]
 }'
       output: '{
+        "errorCode": "invalid_request"
 }'
 
-   Mimoto_RejectPresentation_invalidWalletID_Neg:
+   Mimoto_SubmitPresentation_InvalidWalletId_Neg:
       endPoint: /v1/mimoto/wallets/{walletId}/presentations/{presentationId}
-      description: Verify that the request is rejected with an Invalid Request error when the wallet ID is invalid
-      uniqueIdentifier: TC_Mimoto_RejectPresentation_02
+      description: Verify that submission fails when a valid presentation ID is used with an invalid wallet ID
+      uniqueIdentifier: TC_Mimoto_SubmitPresentation_02
       role: userDefinedCookie
       restMethod: patch
-      inputTemplate: mimoto/LoginFlow/Presentations/RejectPresentation/RejectPresentation
+      additionalDependencies: TC_Mimoto_UnlockWallet_01
+      inputTemplate: mimoto/LoginFlow/Presentations/SubmitPresentation/SubmitPresentation
       outputTemplate: mimoto/error2
       input: '{
         "cookie": "$ID:GoogleLoginToken_all_Valid_Smoke_sessionCookie$",
         "cookieName": "SESSION",
         "walletId": "invalidWalletID",
         "presentationId": "$ID:VerifiablePresentationAuthorization_all_Valid_Smoke_sid_presentationId$",
-        "errorCode": "access_denied",
-        "errorMessage": "User denied authorization to share credentials"
+        "selectedCredentials": ["invalid-cred-123"]
 }'
       output: '{
         "errorCode": "invalid_request"
 }'
 
-   Mimoto_RejectPresentation_emptyWalletID_Neg:
+   Mimoto_SubmitPresentation_LockedWallet_Neg:
       endPoint: /v1/mimoto/wallets/{walletId}/presentations/{presentationId}
-      description: Verify that the request is rejected with an Invalid Request error when the wallet ID is empty
-      uniqueIdentifier: TC_Mimoto_RejectPresentation_03
+      description: Verify that submission fails when the wallet has not been unlocked
+      uniqueIdentifier: TC_Mimoto_SubmitPresentation_03
       role: userDefinedCookie
       restMethod: patch
-      inputTemplate: mimoto/LoginFlow/Presentations/RejectPresentation/RejectPresentation
+      inputTemplate: mimoto/LoginFlow/Presentations/SubmitPresentation/SubmitPresentation
       outputTemplate: mimoto/error2
       input: '{
-        "cookie": "$ID:GoogleLoginToken_all_Valid_Smoke_sessionCookie$",
+        "cookie": "$ID:GoogleLoginToken_all_ValidForLockedWallet_Smoke_sessionCookie$",
         "cookieName": "SESSION",
-        "walletId": "",
+        "walletId": "$ID:CreateWallet_all_ValidForLockedWallet_Smoke_sid_walletId$",
         "presentationId": "$ID:VerifiablePresentationAuthorization_all_Valid_Smoke_sid_presentationId$",
-        "errorCode": "access_denied",
-        "errorMessage": "User denied authorization to share credentials"
+        "selectedCredentials": ["invalid-cred-123"]
 }'
       output: '{
-        "errorCode": "invalid_request"
+        "errorCode": "wallet_locked"
 }'
 
-   Mimoto_RejectPresentation_invalidPresentationId_Neg:
+   Mimoto_SubmitPresentation_InvalidPresentationId_Neg:
       endPoint: /v1/mimoto/wallets/{walletId}/presentations/{presentationId}
-      description: Verify that the request is rejected with an Invalid Request error when the presentation ID is invalid
-      uniqueIdentifier: TC_Mimoto_RejectPresentation_04
+      description: Verify that submission fails when an invalid presentation ID is used with a valid wallet ID
+      uniqueIdentifier: TC_Mimoto_SubmitPresentation_04
       role: userDefinedCookie
       restMethod: patch
-      inputTemplate: mimoto/LoginFlow/Presentations/RejectPresentation/RejectPresentation
+      additionalDependencies: TC_Mimoto_UnlockWallet_01
+      inputTemplate: mimoto/LoginFlow/Presentations/SubmitPresentation/SubmitPresentation
       outputTemplate: mimoto/error2
       input: '{
         "cookie": "$ID:GoogleLoginToken_all_Valid_Smoke_sessionCookie$",
         "cookieName": "SESSION",
         "walletId": "$ID:CreateWallet_all_Valid_Smoke_sid_walletId$",
         "presentationId": "invalidPresentationId",
-        "errorCode": "access_denied",
-        "errorMessage": "User denied authorization to share credentials"
+        "selectedCredentials": ["invalid-cred-123"]
 }'
       output: '{
         "errorCode": "invalid_request"
 }'
 
-   Mimoto_RejectPresentation_emptyPresentationId_Neg:
+   Mimoto_SubmitPresentation_EmptyPresentationId_Neg:
       endPoint: /v1/mimoto/wallets/{walletId}/presentations/{presentationId}
-      description: Verify that the request is rejected with an Invalid Request error when the presentation ID is empty
-      uniqueIdentifier: TC_Mimoto_RejectPresentation_05
+      description: Verify that submission fails when the presentation ID is empty (edge case variant of an invalid presentation ID)
+      uniqueIdentifier: TC_Mimoto_SubmitPresentation_05
       role: userDefinedCookie
       restMethod: patch
-      inputTemplate: mimoto/LoginFlow/Presentations/RejectPresentation/RejectPresentation
+      additionalDependencies: TC_Mimoto_UnlockWallet_01
+      inputTemplate: mimoto/LoginFlow/Presentations/SubmitPresentation/SubmitPresentation
       outputTemplate: mimoto/error2
       input: '{
         "cookie": "$ID:GoogleLoginToken_all_Valid_Smoke_sessionCookie$",
         "cookieName": "SESSION",
         "walletId": "$ID:CreateWallet_all_Valid_Smoke_sid_walletId$",
         "presentationId": "",
-        "errorCode": "access_denied",
-        "errorMessage": "User denied authorization to share credentials"
+        "selectedCredentials": ["invalid-cred-123"]
 }'
       output: '{
         "errorCode": "invalid_request"
-}'
-
-   Mimoto_RejectPresentation_lockedWalletID_Neg:
-      endPoint: /v1/mimoto/wallets/{walletId}/presentations/{presentationId}
-      description: Verify that the request is rejected with a Wallet Locked error when the wallet ID is locked
-      uniqueIdentifier: TC_Mimoto_RejectPresentation_06
-      role: userDefinedCookie
-      restMethod: patch
-      inputTemplate: mimoto/LoginFlow/Presentations/RejectPresentation/RejectPresentation
-      outputTemplate: mimoto/error2
-      input: '{
-        "cookie": "$ID:GoogleLoginToken_all_Valid_Smoke_sessionCookie$",
-        "cookieName": "SESSION",
-        "walletId": "$ID:CreateWallet_WithoutUnlock_all_Valid_Smoke_sid_walletId$",
-        "presentationId": "$ID:VerifiablePresentationAuthorization_all_Valid_Smoke_sid_presentationId$",
-        "errorCode": "access_denied",
-        "errorMessage": "User denied authorization to share credentials"
-}'
-      output: '{
-        "errorCode": "wallet_locked"
-}'
-
-   Mimoto_RejectPresentation_invalidSession_Neg:
-      endPoint: /v1/mimoto/wallets/{walletId}/presentations/{presentationId}
-      description: Verify that the request is rejected with an Access Denied error when the session ID is invalid
-      uniqueIdentifier: TC_Mimoto_RejectPresentation_07
-      role: userDefinedCookie
-      checkOnlyStatusCodeInResponse: true
-      restMethod: patch
-      inputTemplate: mimoto/LoginFlow/Presentations/RejectPresentation/RejectPresentation
-      outputTemplate: mimoto/responseCode
-      input: '{
-        "cookie": "OGYwNWI5YWQtZjg0MS00NmM2LWJiZTgtOGRmMWYwMGYzNzcy",
-        "cookieName": "SESSION",
-        "walletId": "$ID:CreateWallet_all_Valid_Smoke_sid_walletId$",
-        "presentationId": "$ID:VerifiablePresentationAuthorization_all_Valid_Smoke_sid_presentationId$",
-        "errorCode": "access_denied",
-        "errorMessage": "User denied authorization to share credentials"
-}'
-      output: '{
-        "responseCode": "401"
 }'

@@ -438,3 +438,22 @@ CreateWallet:
       output: '{
       "walletName": "AutomationWallet"
 }'
+
+   Mimoto_CreateWallet_ForLockoutTesting_Smoke_sid:
+      endPoint: /v1/mimoto/wallets
+      description: Verifying that a dedicated wallet is created to safely drive the wallet unlock lockout scenarios without affecting the shared wallet used by other tests
+      uniqueIdentifier: TC_Mimoto_CreateWallet_24
+      role: userDefinedCookie
+      restMethod: post
+      inputTemplate: mimoto/LoginFlow/Wallet/CreateWallet/CreateWallet
+      outputTemplate: mimoto/LoginFlow/Wallet/CreateWallet/CreateWalletResult
+      input: '{
+      	"cookie": "$ID:GoogleLoginToken_all_Valid_Smoke_sessionCookie$",
+      	"cookieName": "SESSION",
+      	"walletName": "AutomationWalletForLockout",
+      	"walletPin": "123456",
+      	"confirmWalletPin": "123456"
+}'
+      output: '{
+      "walletName": "AutomationWalletForLockout"
+}'
