@@ -37,13 +37,14 @@ public class PlayIntegrityVerifierTest {
     private static final Instant NOW = Instant.parse("2026-10-12T10:00:00Z");
 
     private RestTemplate restTemplate;
+    private GoogleServiceAccountTokenProvider tokenProvider;
     private PlayIntegrityVerifier verifier;
     private DeviceIntegrityProperties properties;
 
     @Before
     public void setUp() {
         restTemplate = mock(RestTemplate.class);
-        GoogleServiceAccountTokenProvider tokenProvider = mock(GoogleServiceAccountTokenProvider.class);
+        tokenProvider = mock(GoogleServiceAccountTokenProvider.class);
         when(tokenProvider.getAccessToken(PlayIntegrityVerifier.SCOPE)).thenReturn("google-access-token");
         properties = new DeviceIntegrityProperties();
         properties.getAndroid().setPackageName(PACKAGE);
@@ -231,6 +232,23 @@ public class PlayIntegrityVerifierTest {
 
         assertEquals(1, meters.find(PlayIntegrityVerifier.DECODE_METRIC).tag("outcome", "ok").timer().count());
         assertEquals(1, meters.find(PlayIntegrityVerifier.DECODE_METRIC).tag("outcome", "rejected").timer().count());
+    }
+
+    @Test
+    public void should_reportServerUnavailable_when_googleAccessTokenCannotBeObtained() {
+        when(tokenProvider.getAccessToken(PlayIntegrityVerifier.SCOPE)).thenThrow(new ResourceAccessException("token endpoint timed out"));
+
+        assertEquals("server_unavailable",
+                assertThrows(DeviceIntegrityException.class, () -> verifier.verify("token", NONCE)).getErrorCode());
+    }
+
+    @Test
+    public void should_reportServerUnavailable_when_googleRateLimitsTheDecode() {
+        when(restTemplate.postForObject(anyString(), any(), any(Class.class), anyString()))
+                .thenThrow(new HttpClientErrorException(HttpStatus.TOO_MANY_REQUESTS));
+
+        assertEquals("server_unavailable",
+                assertThrows(DeviceIntegrityException.class, () -> verifier.verify("token", NONCE)).getErrorCode());
     }
 
     @Test

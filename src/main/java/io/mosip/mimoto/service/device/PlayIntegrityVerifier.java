@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
@@ -131,7 +132,7 @@ public class PlayIntegrityVerifier implements PlatformAttestationVerifier {
     private TokenPayloadExternal decode(String integrityToken) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setBearerAuth(tokenProvider.getAccessToken(SCOPE));
+        headers.setBearerAuth(accessToken());
         long startNanos = System.nanoTime();
         try {
             PlayIntegrityDecodeResponse response = restTemplate.postForObject(DECODE_URL,
@@ -140,11 +141,23 @@ public class PlayIntegrityVerifier implements PlatformAttestationVerifier {
             recordDecode(startNanos, "ok");
             return required(response == null ? null : response.tokenPayloadExternal(), "tokenPayloadExternal");
         } catch (HttpClientErrorException e) {
+            if (e.getStatusCode() == HttpStatus.TOO_MANY_REQUESTS) {
+                recordDecode(startNanos, "unavailable");
+                throw new DeviceIntegrityException(SERVER_UNAVAILABLE, "Play Integrity API is rate limiting requests", e);
+            }
             recordDecode(startNanos, "rejected");
             throw new DeviceIntegrityException(ATTESTATION_FAILED, "Google rejected the integrity token: " + e.getStatusCode(), e);
         } catch (RestClientException e) {
             recordDecode(startNanos, "unavailable");
             throw new DeviceIntegrityException(SERVER_UNAVAILABLE, "Play Integrity API is unavailable", e);
+        }
+    }
+
+    private String accessToken() {
+        try {
+            return tokenProvider.getAccessToken(SCOPE);
+        } catch (RuntimeException e) {
+            throw new DeviceIntegrityException(SERVER_UNAVAILABLE, "Could not get a Google access token", e);
         }
     }
 
