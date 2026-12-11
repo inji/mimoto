@@ -148,6 +148,87 @@ class MdocDisplayModelBuilderTest {
     }
 
     @Test
+    void should_display_plain_date_when_birth_date_is_a_plain_string() {
+        Map<String, Object> claims = claimsFor("{\"elementIdentifier\":\"birth_date\",\"elementValue\":\"1985-04-29\"}");
+
+        assertEquals("1985-04-29", claims.get("birth_date"));
+    }
+
+    @Test
+    void should_display_inner_date_when_birth_date_is_a_map() {
+        Map<String, Object> claims = claimsFor(
+                "{\"elementIdentifier\":\"birth_date\",\"elementValue\":{\"birth_date\":\"1985-04-29\"}}");
+
+        assertEquals("1985-04-29", claims.get("birth_date"));
+    }
+
+    @Test
+    void should_display_inner_value_when_map_key_has_a_different_name() {
+        Map<String, Object> claims = claimsFor(
+                "{\"elementIdentifier\":\"birth_date\",\"elementValue\":{\"date\":\"1985-04-29\"}}");
+
+        assertEquals("1985-04-29", claims.get("birth_date"));
+    }
+
+    @Test
+    void should_trim_time_part_when_map_holds_a_date_time() {
+        Map<String, Object> claims = claimsFor(
+                "{\"elementIdentifier\":\"expiry_date\",\"elementValue\":{\"expiry_date\":\"2030-04-30T00:00:00Z\"}}");
+
+        assertEquals("2030-04-30", claims.get("expiry_date"));
+    }
+
+    @Test
+    void should_display_inner_value_when_a_non_date_element_is_a_map() {
+        Map<String, Object> claims = claimsFor(
+                "{\"elementIdentifier\":\"family_name\",\"elementValue\":{\"family_name\":\"Doe\"}}");
+
+        assertEquals("Doe", claims.get("family_name"));
+    }
+
+    @Test
+    void should_display_first_entry_value_when_map_has_several_entries() {
+        Map<String, Object> claims = claimsFor(
+                "{\"elementIdentifier\":\"address\",\"elementValue\":{\"city\":\"Pune\",\"country\":\"IN\"}}");
+
+        assertEquals("Pune", claims.get("address"));
+    }
+
+    @Test
+    void should_keep_list_of_maps_as_is_when_element_is_driving_privileges() {
+        Map<String, Object> claims = claimsFor(
+                "{\"elementIdentifier\":\"driving_privileges\",\"elementValue\":[{\"vehicle_category_code\":\"A\"}]}");
+
+        assertEquals(List.of(Map.of("vehicle_category_code", "A")), claims.get("driving_privileges"));
+    }
+
+    @Test
+    void should_not_fail_when_map_is_empty() {
+        Map<String, Object> claims = claimsFor("{\"elementIdentifier\":\"birth_date\",\"elementValue\":{}}");
+
+        assertEquals(Map.of(), claims.get("birth_date"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> claimsFor(String issuerSignedItemJson) {
+        String decodedJson = """
+                {
+                  "docType": "org.iso.23220.photoID.1",
+                  "issuerSigned": {
+                    "nameSpaces": {
+                      "org.iso.23220.1": [%s]
+                    }
+                  }
+                }
+                """.formatted(issuerSignedItemJson);
+        when(pixelPass.toJson(anyString())).thenReturn(decodedJson);
+
+        Map<String, Object> model = builder.buildDisplayModel("encoded-mdoc", TEMPLATE_URL);
+
+        return ((Map<String, Map<String, Object>>) model.get("claims")).get("org.iso.23220.1");
+    }
+
+    @Test
     void extractDocTypeReadsDocumentsArray() {
         String decodedJson = """
                 {
