@@ -108,7 +108,7 @@ end
 | Header `kid` | JWK thumbprint of the registered device key |
 | `nonce` | Fresh value from `/device/nonce` |
 | `htm` | `POST` |
-| `htu` | The get-token URL. Only its path is compared, because mimoto runs behind an ingress; the single-use nonce from this mimoto's bucket prevents use against another server. |
+| `htu` | The get-token URL. Only its path is compared, because mimoto runs behind an ingress; the single-use nonce from this mimoto's bucket prevents use against another server. The request must have no query string, because the proof does not cover one. |
 | `iat`, `exp` | `exp` after `iat` and at most `proof-max-age-seconds` later. Not compared with mimoto's clock: the single-use nonce provides freshness, so device clock drift does not break proofs. |
 | `req_hash` | `base64url(SHA-256(exact request body bytes))`, so the proof cannot be moved onto another request |
 

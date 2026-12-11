@@ -71,6 +71,10 @@ public class DeviceProofFilter extends OncePerRequestFilter {
         }
 
         try {
+            // The proof signs the body and path only, and query parameters would take precedence over the body
+            if (request.getQueryString() != null) {
+                throw new DeviceIntegrityException(ErrorConstants.INVALID_DEVICE_PROOF, "device proof does not cover a query string");
+            }
             String device = verifier.verify(request.getHeader(PROOF_HEADER), request.getMethod(),
                     request.getRequestURI(), cached.body());
             record("valid");

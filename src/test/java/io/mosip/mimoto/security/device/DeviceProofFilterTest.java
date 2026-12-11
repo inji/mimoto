@@ -202,4 +202,24 @@ public class DeviceProofFilterTest {
         verifyNoInteractions(verifier);
         assertEquals(1, count("monitor", "malformed_request"));
     }
+
+    @Test
+    public void should_return401_when_enforceAndRequestHasQueryString() throws Exception {
+        when(verifier.verify(any(), anyString(), anyString(), any())).thenReturn("thumbprint");
+
+        mvc(Mode.ENFORCE).perform(post("/v2/get-token/issuerX?code=OTHER").header(DeviceProofFilter.PROOF_HEADER, "the-proof")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED).content(FORM))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("invalid_device_proof"));
+    }
+
+    @Test
+    public void should_passAndRecord_when_monitorAndRequestHasQueryString() throws Exception {
+        when(verifier.verify(any(), anyString(), anyString(), any())).thenReturn("thumbprint");
+
+        mvc(Mode.MONITOR).perform(post("/v2/get-token/issuerX?code=OTHER").header(DeviceProofFilter.PROOF_HEADER, "the-proof")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED).content(FORM))
+                .andExpect(status().isOk());
+        assertEquals(1, count("monitor", "invalid_device_proof"));
+    }
 }
