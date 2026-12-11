@@ -31,6 +31,7 @@ import io.restassured.response.Response;
 public class PostWithPathParamsAndCookie extends MimotoUtil implements ITest {
 	private static final Logger logger = Logger.getLogger(PostWithPathParamsAndCookie.class);
 	private static final long SESSION_KEEP_ALIVE_INTERVAL_MILLIS = 5 * 60 * 1000L;
+	private static final long MAX_TOTAL_LOCK_WAIT_MILLIS = 5 * 60 * 1000L;
 	protected String testCaseName = "";
 	public String pathParams = null;
 	Response response  = null;
@@ -114,6 +115,12 @@ public class PostWithPathParamsAndCookie extends MimotoUtil implements ITest {
 			}
 			int maxLockCycles = MimotoConfigManager.getMaxLockCyclesAllowed();
 			long waitMillis = (MimotoConfigManager.getRetryBlockedUntilMinutes() * 60 * 1000L) + 5000L;
+			long totalWaitMillis = waitMillis * Math.max(0, maxLockCycles - 1L);
+			if (totalWaitMillis > MAX_TOTAL_LOCK_WAIT_MILLIS) {
+				throw new SkipException("Skipping last-attempt warning test because the configured lock cycles require "
+						+ totalWaitMillis + " ms of waiting, exceeding the " + MAX_TOTAL_LOCK_WAIT_MILLIS
+						+ " ms test limit. Configure a shorter wallet.passcode.retryBlockedUntil to run this test");
+			}
 
 			for (int cycle = 0; cycle < maxLockCycles - 1; cycle++) {
 				for (int attempt = 0; attempt < maxAttemptsPerCycle; attempt++) {
