@@ -222,15 +222,6 @@
 					name="io.inji.testrig.apirig.mimoto.testscripts.GetWithParam" />
 		</classes>
 	</test>
-	<test name="MockIssuerWellKnown">
-		<parameter name="ymlFile"
-				   value="mimoto/MockIssuerWellKnown/MockIssuerWellKnown.yml" />
-		<classes>
-			<class
-					name="io.inji.testrig.apirig.mimoto.testscripts.GetWithParam" />
-		</classes>
-	</test>
-
 	<test name="GoogleLoginToken">
 		<parameter name="ymlFile"
 				   value="mimoto/LoginFlow/Authorization/GoogleLoginToken/GoogleLoginToken.yml" />

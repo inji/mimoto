@@ -528,11 +528,6 @@ public class MimotoUtil extends AdminTestUtil {
 		return ApplnURI.substring(startIndex, endIndex);
 	}
 
-	public static String getMockIssuerWellknownUrl() {
-		return "https://injicertify-mock." + extractEnvironmentName()
-				+ ".mosip.net/v1/certify/.well-known/openid-credential-issuer";
-	}
-
 	protected void waitForOtpExpiryIfRequired(String testCaseName) {
 		if (!testCaseName.contains("_eotp"))
 			return;

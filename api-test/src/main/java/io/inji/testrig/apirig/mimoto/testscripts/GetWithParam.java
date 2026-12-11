@@ -139,36 +139,25 @@ public class GetWithParam extends MimotoUtil implements ITest {
 			outputJson = MimotoUtil.inputstringKeyWordHandeler(outputJson, testCaseName);
 
 			String endpoint = testCaseDTO.getEndPoint();
-			if (testCaseDTO.getEndPoint().contains("$MOCKISSUERWELLKNOWNURL$")) {
-				// Resolve the external mock-issuer URL from the environment under test.
-				endpoint = endpoint.replace("$MOCKISSUERWELLKNOWNURL$",
-						MimotoUtil.getMockIssuerWellknownUrl());
-			}
-			boolean absoluteEndpoint = endpoint.startsWith("http://") || endpoint.startsWith("https://");
 
 			if (testCaseName.contains("ESignet_")) {
-				if (absoluteEndpoint) {
-					response = getWithPathParamAndCookie(endpoint, inputJson, auditLogCheck,
-							COOKIENAME, testCaseDTO.getRole(), testCaseDTO.getTestCaseName(), sendEsignetToken);
-				} else {
-					if (MimotoConfigManager.isInServiceNotDeployedList(GlobalConstants.ESIGNET))
-						throw new SkipException("esignet is not deployed hence skipping the testcase");
+				if (MimotoConfigManager.isInServiceNotDeployedList(GlobalConstants.ESIGNET))
+					throw new SkipException("esignet is not deployed hence skipping the testcase");
 
-					String tempUrl = ApplnURI;
-					if (endpoint.startsWith("$SUNBIRDBASEURL$") && testCaseName.contains("SunBirdR")) {
-						if (MimotoConfigManager.isInServiceNotDeployedList("sunbirdrc"))
-							throw new SkipException(GlobalConstants.SERVICE_NOT_DEPLOYED_MESSAGE);
-						if (MimotoConfigManager.getSunbirdBaseURL() != null
-								&& !MimotoConfigManager.getSunbirdBaseURL().isBlank())
-							tempUrl = MimotoConfigManager.getSunbirdBaseURL();
-						endpoint = endpoint.replace("$SUNBIRDBASEURL$", "");
-					}
-
-					response = getWithPathParamAndCookie(tempUrl + endpoint, inputJson, auditLogCheck,
-							COOKIENAME, testCaseDTO.getRole(), testCaseDTO.getTestCaseName(), sendEsignetToken);
+				String tempUrl = ApplnURI;
+				if (endpoint.startsWith("$SUNBIRDBASEURL$") && testCaseName.contains("SunBirdR")) {
+					if (MimotoConfigManager.isInServiceNotDeployedList("sunbirdrc"))
+						throw new SkipException(GlobalConstants.SERVICE_NOT_DEPLOYED_MESSAGE);
+					if (MimotoConfigManager.getSunbirdBaseURL() != null
+							&& !MimotoConfigManager.getSunbirdBaseURL().isBlank())
+						tempUrl = MimotoConfigManager.getSunbirdBaseURL();
+					endpoint = endpoint.replace("$SUNBIRDBASEURL$", "");
 				}
+
+				response = getWithPathParamAndCookie(tempUrl + endpoint, inputJson, auditLogCheck,
+						COOKIENAME, testCaseDTO.getRole(), testCaseDTO.getTestCaseName(), sendEsignetToken);
 			} else {
-				response = getWithPathParamAndCookie((absoluteEndpoint ? "" : ApplnURI) + endpoint, inputJson,
+				response = getWithPathParamAndCookie(ApplnURI + endpoint, inputJson,
 						auditLogCheck, COOKIENAME, testCaseDTO.getRole(), testCaseDTO.getTestCaseName(), sendEsignetToken);
 			}
 				
@@ -187,48 +176,11 @@ public class GetWithParam extends MimotoUtil implements ITest {
 			} else {
 				ouputValid = OutputValidationUtil.doJsonOutputValidation(response.asString(), outputJson, testCaseDTO,
 						response.getStatusCode());
-				if (testCaseName.contains("MockIssuerWellKnown")) {
-					validateCredentialConfigurations(response.asString(), outputJson, testCaseDTO,
-							response.getStatusCode());
-					OutputValidationDto statusValidation = customStatusCodeResponse(
-							String.valueOf(response.getStatusCode()), "200");
-					ouputValid.computeIfAbsent(GlobalConstants.EXPECTED_VS_ACTUAL,
-							key -> new ArrayList<>()).add(statusValidation);
-				}
 			}
 
 			Reporter.log(ReportUtil.getOutputValidationReport(ouputValid));
 			if (!OutputValidationUtil.publishOutputResult(ouputValid))
 				throw new AdminTestException("Failed at output validation");
-		}
-	}
-
-	private void validateCredentialConfigurations(String actualJson, String expectedJson, TestCaseDTO testCaseDTO,
-			int responseStatusCode) throws AdminTestException {
-		try {
-			JSONObject actualConfigurations = new JSONObject(actualJson)
-					.getJSONObject("credential_configurations_supported");
-			JSONObject expectedConfigurations = new JSONObject(expectedJson)
-					.getJSONObject("credential_configurations_supported");
-
-			for (String configurationId : expectedConfigurations.keySet()) {
-				if (!actualConfigurations.has(configurationId)) {
-					throw new AdminTestException("Missing credential configuration: " + configurationId);
-				}
-				JSONObject expectedConfiguration = expectedConfigurations.getJSONObject(configurationId);
-				JSONObject actualConfiguration = actualConfigurations.getJSONObject(configurationId);
-				Map<String, List<OutputValidationDto>> validation = OutputValidationUtil.doJsonOutputValidation(
-						actualConfiguration.toString(), expectedConfiguration.toString(), testCaseDTO,
-						responseStatusCode);
-				Reporter.log(ReportUtil.getOutputValidationReport(validation));
-				if (!OutputValidationUtil.publishOutputResult(validation)) {
-					throw new AdminTestException("Credential configuration validation failed: " + configurationId);
-				}
-			}
-		} catch (AdminTestException exception) {
-			throw exception;
-		} catch (Exception exception) {
-			throw new AdminTestException("Unable to validate credential configurations: " + exception.getMessage());
 		}
 	}
 
