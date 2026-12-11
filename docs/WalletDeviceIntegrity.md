@@ -4,7 +4,7 @@
 
 `/get-token/{issuer}` and `/v2/get-token/{issuer}` are open endpoints. Device integrity lets mimoto serve them only to genuine Inji Wallet installs:
 
-- **Register once per install.** The wallet proves with Google Play Integrity that it is a genuine Play-installed app on a genuine device, and registers a device public key.
+- **Register once per install.** The wallet proves with Google Play Integrity (Android) or Apple App Attest (iOS) that it is a genuine app on a genuine device, and registers a device public key. It registers again only if mimoto no longer knows that key, for example after cleanup removed a registration unused for `cleanup.unused-days`.
 - **Prove on every call.** Each get-token request carries a short-lived JWT signed by that device key. Play Integrity is not called again.
 
 The flow is sessionless. Nonces live in a single-use bucket (Redis, or memory for single-instance setups), and the device public key is stored once, at registration.
@@ -14,11 +14,14 @@ Android uses Google Play Integrity and iOS uses Apple App Attest. Both register 
 ## Key Features
 
 - Play Integrity verdicts decoded on Google's servers, with package, signing certificate, device verdict, nonce and freshness checks
+- App Attest attestations verified offline against the Apple App Attestation Root CA, with App ID, nonce and launch validation checks
 - Verdict bound to the device key, so a genuine device's verdict cannot be reused for another key
 - Device proofs bound to the request method, path and body, and usable once
 - Rollout modes: `off`, `monitor` (log only) and `enforce`
 
 ## Registration
+
+### Android (Google Play Integrity)
 
 ```mermaid
 sequenceDiagram
@@ -41,7 +44,7 @@ Mimoto->>Mimoto: Store device key by thumbprint
 Mimoto-->>Wallet: 201 Created
 ```
 
-**Integrity nonce.** `base64url(SHA-256(UTF-8(nonce + thumbprint)))`, unpadded, where `nonce` is the value from `/device/nonce` and `thumbprint` is the RFC 7638 SHA-256 JWK thumbprint (base64url, unpadded) of the key being registered. Both inputs are 43-character strings concatenated with no separator.
+**Integrity nonce.** `base64url(SHA-256(UTF-8(nonce + thumbprint)))` without padding, where `nonce` is the value from `/device/nonce` and `thumbprint` is the RFC 7638 SHA-256 JWK thumbprint (base64url without padding) of the key being registered. Both inputs are 43-character strings concatenated with no separator.
 
 **Verdict checks.**
 
