@@ -46,12 +46,8 @@ public class MimotoUtil extends AdminTestUtil {
 
 	private static final Logger logger = Logger.getLogger(MimotoUtil.class);
 	private static final String MIMOTO_ACTUATOR_OVERRIDES = "overrides";
-	private static final String MOSIP_PARTNER_CLIENT_ID = "mimoto.oidc.mosipid.partner.clientid";
-	private static final String MDL_PARTNER_CLIENT_ID = "mimoto.oidc.mdl.partner.clientid";
-	private static final String STAY_PROTECTED_ISSUER_ID = "StayProtected";
 	private static final String MOCK_ISSUER_ID = "Mock";
 	private static final String MIMOTO_ISSUERS_ENDPOINT = "/v1/mimoto/v2/issuers";
-	private static String stayProtectedClientId;
 	private static String mockClientId;
 	private static String otpEnabled = "true";
 	private static Faker faker = new Faker();
@@ -286,9 +282,9 @@ public class MimotoUtil extends AdminTestUtil {
 		if (jsonString.contains("$GETCLIENTIDFORMOSIPIDFROMMIMOTOACTUATOR$")) {
 			jsonString = replaceKeywordWithValue(jsonString, "$GETCLIENTIDFORMOSIPIDFROMMIMOTOACTUATOR$",
 					getMosipClientIdFromMimotoActuator());
-		} else if (jsonString.contains("$GETCLIENTIDFORINSURANCEFROMMIMOTOISSUERS$")) {
-			jsonString = replaceKeywordWithValue(jsonString, "$GETCLIENTIDFORINSURANCEFROMMIMOTOISSUERS$",
-					getInsuranceClientIdFromMimotoIssuers());
+		} else if (jsonString.contains("$GETCLIENTIDFORINSURANCEFROMMIMOTOACTUATOR$")) {
+			jsonString = replaceKeywordWithValue(jsonString, "$GETCLIENTIDFORINSURANCEFROMMIMOTOACTUATOR$",
+					getInsuranceClientIdFromMimotoActuator());
 		}
 		if (jsonString.contains("$GETCLIENTIDFORMOCKFROMMIMOTOISSUERS$")) {
 			jsonString = replaceKeywordWithValue(jsonString, "$GETCLIENTIDFORMOCKFROMMIMOTOISSUERS$",
@@ -357,42 +353,15 @@ public class MimotoUtil extends AdminTestUtil {
 	public static JSONArray mimotoActuatorResponseArray = null;
 
 	public static String getMosipClientIdFromMimotoActuator() {
-		return getClientIdFromMimotoActuator(MOSIP_PARTNER_CLIENT_ID);
+		return getClientIdFromMimotoActuator(MimotoConfigManager.getproperty("mimoto-oidc-mosipid-partner-clientid"));
 	}
 
-	public static String getInsuranceClientIdFromMimotoIssuers() {
-		if (stayProtectedClientId != null && !stayProtectedClientId.isBlank()) {
-			return stayProtectedClientId;
-		}
-
-		String issuersEndpoint = MIMOTO_ISSUERS_ENDPOINT;
-		if ("true".equalsIgnoreCase(System.getenv("useOldContextURL"))) {
-			issuersEndpoint = issuersEndpoint.replace("/v1/mimoto/", "/residentmobileapp/");
-		}
-		String url = ApplnURI + issuersEndpoint;
-		try {
-			Response response = RestClient.getRequest(url, MediaType.APPLICATION_JSON, MediaType.APPLICATION_JSON);
-			JSONArray issuers = new JSONObject(response.asString()).getJSONObject("response").getJSONArray("issuers");
-			for (int i = 0; i < issuers.length(); i++) {
-				JSONObject issuer = issuers.getJSONObject(i);
-				if (STAY_PROTECTED_ISSUER_ID.equals(issuer.optString("issuer_id"))) {
-					stayProtectedClientId = issuer.optString("client_id");
-					break;
-				}
-			}
-		} catch (Exception e) {
-			logger.error("Unable to fetch the StayProtected client ID from Mimoto issuers endpoint: " + url, e);
-		}
-
-		if (stayProtectedClientId == null || stayProtectedClientId.isBlank()) {
-			throw new IllegalStateException(
-					"Client ID is not available for issuer: " + STAY_PROTECTED_ISSUER_ID);
-		}
-		return stayProtectedClientId;
+	public static String getInsuranceClientIdFromMimotoActuator() {
+		return getClientIdFromMimotoActuator(MimotoConfigManager.getproperty("mimoto-oidc-sunbird-partner-clientid"));
 	}
 
 	public static String getMdlClientIdFromMimotoActuator() {
-		return getClientIdFromMimotoActuator(MDL_PARTNER_CLIENT_ID);
+		return getClientIdFromMimotoActuator(MimotoConfigManager.getproperty("mimoto-oidc-mdl-partner-clientid"));
 	}
 
 	public static String getMockClientIdFromMimotoIssuers() {
