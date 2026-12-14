@@ -213,11 +213,9 @@ class MdocDisplayModelBuilderTest {
     private Map<String, Object> claimsFor(String issuerSignedItemJson) {
         String decodedJson = """
                 {
-                  "docType": "org.iso.23220.photoID.1",
-                  "issuerSigned": {
-                    "nameSpaces": {
-                      "org.iso.23220.1": [%s]
-                    }
+                  "issuerAuth": [],
+                  "nameSpaces": {
+                    "org.iso.23220.1": [%s]
                   }
                 }
                 """.formatted(issuerSignedItemJson);
