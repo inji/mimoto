@@ -169,10 +169,19 @@ public class MdocDisplayModelBuilder {
                 }
                 namespaceClaims.put(elementIdentifier, MISSING);
             } else {
-                namespaceClaims.put(elementIdentifier,
-                        toDisplayValue(issuerSignedItem.get(ELEMENT_VALUE), elementIdentifier, 0));
+                Object elementValue = unwrapMap(issuerSignedItem.get(ELEMENT_VALUE));
+                namespaceClaims.put(elementIdentifier, toDisplayValue(elementValue, elementIdentifier, 0));
             }
         }
+    }
+
+    // Issuers may send a scalar as a map such as {"birth_date": <date>} (ISO/IEC TS 23220-2);
+    // templates need the value itself, so a non-empty map is shown as its first entry's value.
+    private static Object unwrapMap(Object value) {
+        if (value instanceof Map<?, ?> map && !map.isEmpty()) {
+            return map.values().iterator().next();
+        }
+        return value;
     }
 
     private Object toDisplayValue(Object value, String elementIdentifier, int depth) {
