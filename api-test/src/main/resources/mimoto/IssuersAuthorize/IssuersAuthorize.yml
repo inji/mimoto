@@ -414,6 +414,82 @@ IssuersAuthorize:
   "responseCode": "200"
 }'
 
+   Mimoto_IssuersAuthorize_Mosip_ForNeg_MissingCode_sid:
+      endPoint: /v1/mimoto/issuers/{issuerId}/authorize
+      description: Create a fresh DPoP/PKCE session state for the guest Mosip download Missing_Code_Neg test case
+      uniqueIdentifier: TC_Mimoto_IssuersAuthorize_21
+      role: userDefinedCookie
+      restMethod: post
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/IssuersAuthorize/IssuersAuthorize
+      outputTemplate: mimoto/responseCode
+      input: '{
+      "issuerId": "Mosip",
+      "redirectUri": "$INJIREDIRECTURI$",
+      "credentialConfigurationId": "MOSIPVerifiableCredential",
+      "uiLocales": "en"
+}'
+      output: '{
+      "responseCode": "200"
+}'
+
+   Mimoto_IssuersAuthorize_Mosip_ForNeg_MissingState_sid:
+      endPoint: /v1/mimoto/issuers/{issuerId}/authorize
+      description: Create a fresh DPoP/PKCE session state for the guest Mosip download Missing_State_Neg test case
+      uniqueIdentifier: TC_Mimoto_IssuersAuthorize_22
+      role: userDefinedCookie
+      restMethod: post
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/IssuersAuthorize/IssuersAuthorize
+      outputTemplate: mimoto/responseCode
+      input: '{
+      "issuerId": "Mosip",
+      "redirectUri": "$INJIREDIRECTURI$",
+      "credentialConfigurationId": "MOSIPVerifiableCredential",
+      "uiLocales": "en"
+}'
+      output: '{
+      "responseCode": "200"
+}'
+
+   Mimoto_IssuersAuthorize_Mosip_ForNeg_InvalidLocale_sid:
+      endPoint: /v1/mimoto/issuers/{issuerId}/authorize
+      description: Create a fresh DPoP/PKCE session state for the guest Mosip download Invalid_Locale_Neg test case
+      uniqueIdentifier: TC_Mimoto_IssuersAuthorize_23
+      role: userDefinedCookie
+      restMethod: post
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/IssuersAuthorize/IssuersAuthorize
+      outputTemplate: mimoto/responseCode
+      input: '{
+      "issuerId": "Mosip",
+      "redirectUri": "$INJIREDIRECTURI$",
+      "credentialConfigurationId": "MOSIPVerifiableCredential",
+      "uiLocales": "en"
+}'
+      output: '{
+      "responseCode": "200"
+}'
+
+   Mimoto_IssuersAuthorize_Mosip_ForNeg_MissingLocale_sid:
+      endPoint: /v1/mimoto/issuers/{issuerId}/authorize
+      description: Create a fresh DPoP/PKCE session state for the guest Mosip download Missing_Locale_Pos test case
+      uniqueIdentifier: TC_Mimoto_IssuersAuthorize_24
+      role: userDefinedCookie
+      restMethod: post
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/IssuersAuthorize/IssuersAuthorize
+      outputTemplate: mimoto/responseCode
+      input: '{
+      "issuerId": "Mosip",
+      "redirectUri": "$INJIREDIRECTURI$",
+      "credentialConfigurationId": "MOSIPVerifiableCredential",
+      "uiLocales": "en"
+}'
+      output: '{
+      "responseCode": "200"
+}'
+
    Mimoto_IssuersAuthorize_MockSdJwt_All_Valid_Smoke_sid:
       endPoint: /v1/mimoto/issuers/{issuerId}/authorize
       description: Create an authorization session for the guest Mock dc+sd-jwt credential download flow

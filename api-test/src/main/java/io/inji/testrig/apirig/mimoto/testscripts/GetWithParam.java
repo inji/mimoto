@@ -7,6 +7,7 @@ import java.util.Map;
 
 import org.apache.log4j.Level;
 import org.apache.log4j.Logger;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.testng.ITest;
 import org.testng.ITestContext;
@@ -136,32 +137,29 @@ public class GetWithParam extends MimotoUtil implements ITest {
 			
 			String outputJson = getJsonFromTemplate(testCaseDTO.getOutput(), testCaseDTO.getOutputTemplate());
 			outputJson = MimotoUtil.inputstringKeyWordHandeler(outputJson, testCaseName);
-			
+
+			String endpoint = testCaseDTO.getEndPoint();
+
 			if (testCaseName.contains("ESignet_")) {
-				if (MimotoConfigManager.isInServiceNotDeployedList(GlobalConstants.ESIGNET)) {
+				if (MimotoConfigManager.isInServiceNotDeployedList(GlobalConstants.ESIGNET))
 					throw new SkipException("esignet is not deployed hence skipping the testcase");
-				}
 
 				String tempUrl = ApplnURI;
-
-				if (testCaseDTO.getEndPoint().startsWith("$SUNBIRDBASEURL$") && testCaseName.contains("SunBirdR")) {
-
+				if (endpoint.startsWith("$SUNBIRDBASEURL$") && testCaseName.contains("SunBirdR")) {
 					if (MimotoConfigManager.isInServiceNotDeployedList("sunbirdrc"))
 						throw new SkipException(GlobalConstants.SERVICE_NOT_DEPLOYED_MESSAGE);
-
 					if (MimotoConfigManager.getSunbirdBaseURL() != null
 							&& !MimotoConfigManager.getSunbirdBaseURL().isBlank())
 						tempUrl = MimotoConfigManager.getSunbirdBaseURL();
-					testCaseDTO.setEndPoint(testCaseDTO.getEndPoint().replace("$SUNBIRDBASEURL$", ""));
+					endpoint = endpoint.replace("$SUNBIRDBASEURL$", "");
 				}
 
-					response = getWithPathParamAndCookie(tempUrl + testCaseDTO.getEndPoint(), inputJson, auditLogCheck,
-							COOKIENAME, testCaseDTO.getRole(), testCaseDTO.getTestCaseName(), sendEsignetToken);
-
-				} else {
-					response = getWithPathParamAndCookie(ApplnURI + testCaseDTO.getEndPoint(), inputJson, auditLogCheck,
-							COOKIENAME, testCaseDTO.getRole(), testCaseDTO.getTestCaseName(), sendEsignetToken);
-				}
+				response = getWithPathParamAndCookie(tempUrl + endpoint, inputJson, auditLogCheck,
+						COOKIENAME, testCaseDTO.getRole(), testCaseDTO.getTestCaseName(), sendEsignetToken);
+			} else {
+				response = getWithPathParamAndCookie(ApplnURI + endpoint, inputJson,
+						auditLogCheck, COOKIENAME, testCaseDTO.getRole(), testCaseDTO.getTestCaseName(), sendEsignetToken);
+			}
 				
 			Map<String, List<OutputValidationDto>> ouputValid = null;
 			if (testCaseName.contains("_StatusCode")) {
@@ -171,6 +169,10 @@ public class GetWithParam extends MimotoUtil implements ITest {
 
 				ouputValid = new HashMap<>();
 				ouputValid.put(GlobalConstants.EXPECTED_VS_ACTUAL, List.of(customResponse));
+			} else if (testCaseName.equals("Mimoto_GetWallets_PermanentlyLocked_Smoke")) {
+				String expectedWallet = MimotoUtil.inputstringKeyWordHandeler(testCaseDTO.getOutput(), testCaseName);
+				ouputValid = validateWalletStatus(response.asString(), expectedWallet, testCaseDTO,
+						response.getStatusCode());
 			} else {
 				ouputValid = OutputValidationUtil.doJsonOutputValidation(response.asString(), outputJson, testCaseDTO,
 						response.getStatusCode());
@@ -179,6 +181,27 @@ public class GetWithParam extends MimotoUtil implements ITest {
 			Reporter.log(ReportUtil.getOutputValidationReport(ouputValid));
 			if (!OutputValidationUtil.publishOutputResult(ouputValid))
 				throw new AdminTestException("Failed at output validation");
+		}
+	}
+
+	private Map<String, List<OutputValidationDto>> validateWalletStatus(String actualJson, String expectedJson,
+			TestCaseDTO testCaseDTO, int responseStatusCode) throws AdminTestException {
+		try {
+			JSONObject expected = new JSONObject(expectedJson);
+			String expectedWalletId = expected.getString("walletId");
+			JSONArray wallets = new JSONArray(actualJson);
+			for (int index = 0; index < wallets.length(); index++) {
+				JSONObject wallet = wallets.getJSONObject(index);
+				if (expectedWalletId.equals(wallet.optString("walletId"))) {
+					return OutputValidationUtil.doJsonOutputValidation(wallet.toString(), expected.toString(), testCaseDTO,
+							responseStatusCode);
+				}
+			}
+			throw new AdminTestException("Wallet list did not contain the expected wallet: " + expectedWalletId);
+		} catch (AdminTestException exception) {
+			throw exception;
+		} catch (Exception exception) {
+			throw new AdminTestException("Unable to validate wallet status: " + exception.getMessage());
 		}
 	}
 
