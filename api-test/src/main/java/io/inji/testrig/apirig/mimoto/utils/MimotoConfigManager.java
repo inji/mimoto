@@ -106,7 +106,7 @@ public class MimotoConfigManager extends ConfigManager{
 
 	// Returns the value only when the key is really defined. Missing values are
 	// reported as null so optional plugin settings are never treated as configured.
-	private static String getDefinedProperty(String key) {
+	public static String getDefinedProperty(String key) {
 		Object loaded = propertiesMap.get(key);
 		String value = loaded != null ? loaded.toString() : getOptionalProperty(key);
 		if (value == null || value.isBlank() || "null".equalsIgnoreCase(value.trim()) || value.trim().equals(key)) {
