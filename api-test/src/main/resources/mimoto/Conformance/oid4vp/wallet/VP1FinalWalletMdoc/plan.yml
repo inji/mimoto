@@ -1,0 +1,87 @@
+# OID4VP 1.0 Final, test a wallet (alpha), mso_mdoc.
+# modules: suite module -> what the tester does in the wallet, and which suite results are acceptable.
+#   present            share the mDL and open the verifier's redirect_uri
+#   reject_on_request  the wallet must refuse the request itself (POST /presentations fails)
+#   reject_no_match    valid request nothing satisfies: mimoto must offer no credential, then the user
+#                      rejects (access_denied)
+# A module the suite returns but this file doesn't list is skipped. A listed module the suite doesn't
+# return for this variant (all-mandatory-claims and age-over-18 need credential_type mdl) is skipped too.
+planName: oid4vp-1final-wallet-test-plan
+driver: oid4vp-wallet
+credentialFormat: mso_mdoc
+variants:
+  - name: plain-vp-custom-direct-post-jwt
+    selection:
+      vp_profile: plain_vp
+      credential_format: iso_mdl
+      credential_type: custom
+      client_id_prefix: decentralized_identifier
+      request_method: request_uri_signed
+      response_mode: direct_post.jwt
+prerequisites:
+  - TC_Mimoto_GoogleLoginToken_01
+  - TC_Mimoto_CreateWallet_01
+  - TC_Mimoto_UnlockWallet_01
+  - TC_Mimoto_IssuersAuthorize_GoogleLogin_MockMdl_01
+  - TC_Mimoto_OAuthDetailsRequest_GoogleLogin_MockMdl_01
+  - TC_Mimoto_AuthenticateUser_GoogleLogin_MockMdl_01
+  - TC_Mimoto_AuthorizationCode_GoogleLogin_MockMdl_01
+  - TC_Mimoto_DownloadIssuerCredential_GoogleLogin_MockMdl_01
+modules:
+  oid4vp-1final-wallet-happy-flow:
+    action: present
+    expectedResult: "PASSED"
+  oid4vp-1final-wallet-alternate-happy-flow:
+    action: present
+    expectedResult: "PASSED|WARNING"
+  oid4vp-1final-wallet-request-uri-method-post:
+    action: present
+    expectedResult: "PASSED|WARNING"
+  oid4vp-1final-wallet-ignores-unusable-encryption-key:
+    action: present
+    expectedResult: "PASSED|WARNING"
+  oid4vp-1final-wallet-fewer-claims-than-available:
+    action: present
+    expectedResult: "PASSED|WARNING"
+  oid4vp-1final-wallet-optional-credential-set:
+    action: present
+    expectedResult: "PASSED|WARNING"
+  oid4vp-1final-wallet-no-claims-in-dcql-query:
+    action: present
+    expectedResult: "PASSED|WARNING"
+  oid4vp-1final-wallet-all-mandatory-claims:
+    action: present
+    expectedResult: "PASSED|WARNING"
+  oid4vp-1final-wallet-age-over-18:
+    action: present
+    expectedResult: "PASSED|WARNING"
+  oid4vp-1final-wallet-negative-test-invalid-request-object-signature:
+    action: reject_on_request
+    expectedResult: "REVIEW"
+  oid4vp-1final-wallet-negative-test-invalid-request-object-typ:
+    action: reject_on_request
+    expectedResult: "REVIEW"
+  oid4vp-1final-wallet-negative-test-missing-request-object-typ:
+    action: reject_on_request
+    expectedResult: "REVIEW"
+  oid4vp-1final-wallet-negative-test-mismatched-client-id:
+    action: reject_on_request
+    expectedResult: "REVIEW"
+  oid4vp-1final-wallet-negative-test-invalid-client-id-prefix:
+    action: reject_on_request
+    expectedResult: "REVIEW"
+  oid4vp-1final-wallet-negative-test-redirect-uri-with-direct-post:
+    action: reject_on_request
+    expectedResult: "PASSED|WARNING|REVIEW"
+  oid4vp-1final-wallet-negative-test-missing-nonce:
+    action: reject_on_request
+    expectedResult: "PASSED|WARNING|REVIEW"
+  oid4vp-1final-wallet-negative-test-unknown-transaction-data-type:
+    action: reject_on_request
+    expectedResult: "PASSED|WARNING|REVIEW"
+  oid4vp-1final-wallet-negative-test-required-non-matching-credential:
+    action: reject_no_match
+    expectedResult: "PASSED|WARNING|REVIEW"
+  oid4vp-1final-wallet-negative-test-claim-not-in-credential:
+    action: reject_no_match
+    expectedResult: "PASSED|WARNING|REVIEW"
