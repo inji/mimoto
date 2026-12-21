@@ -1,0 +1,108 @@
+OAuthDetailsRequest:
+   Mimoto_ESignet_OAuthDetailsRequest_GoogleLogin_MockSdJwt_01_sid:
+      endPoint: /v1/esignet/authorization/v2/oauth-details
+      description: Retrieve Google-login authentication details for the Mock dc+sd-jwt credential
+      uniqueIdentifier: TC_Mimoto_OAuthDetailsRequest_GoogleLogin_MockSdJwt_01
+      role: resident
+      restMethod: post
+      additionalDependencies: TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_01
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/OAuthDetailsRequest/OAuthDetailsRequest
+      outputTemplate: mimoto/responseCode
+      input: '{
+  "requestTime": "$TIMESTAMP$",
+  "clientId": "$GETCLIENTIDFORMOCKFROMMIMOTOISSUERS$",
+  "scope": "mock_identity_vc_ldp",
+  "responseType": "code",
+  "redirectUri": "$INJIREDIRECTURI$",
+  "display": "popup",
+  "prompt": "login",
+  "acrValues": "mosip:idp:acr:generated-code mosip:idp:acr:linked-wallet mosip:idp:acr:biometrics",
+  "nonce": "$UNIQUENONCEVALUEFORESIGNET$",
+  "state": "$ID:IssuersAuthorize_GoogleLogin_MockSdJwt_01_state$",
+  "claimsLocales": "en"
+}'
+      output: '{
+  "responseCode": "200"
+}'
+
+   Mimoto_ESignet_OAuthDetailsRequest_GoogleLogin_MockSdJwt_02_sid:
+      endPoint: /v1/esignet/authorization/v2/oauth-details
+      description: Retrieve fresh Google-login authentication details for the Mock SD-JWT invalid issuer scenario
+      uniqueIdentifier: TC_Mimoto_OAuthDetailsRequest_GoogleLogin_MockSdJwt_02
+      role: resident
+      restMethod: post
+      additionalDependencies: TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_04
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/OAuthDetailsRequest/OAuthDetailsRequest
+      outputTemplate: mimoto/responseCode
+      input: '{
+  "requestTime": "$TIMESTAMP$",
+  "clientId": "$GETCLIENTIDFORMOCKFROMMIMOTOISSUERS$",
+  "scope": "mock_identity_vc_ldp",
+  "responseType": "code",
+  "redirectUri": "$INJIREDIRECTURI$",
+  "display": "popup",
+  "prompt": "login",
+  "acrValues": "mosip:idp:acr:generated-code mosip:idp:acr:linked-wallet mosip:idp:acr:biometrics",
+  "nonce": "$UNIQUENONCEVALUEFORESIGNET$",
+  "state": "$ID:IssuersAuthorize_GoogleLogin_MockSdJwt_ForNeg_InvalidIssuer_sid_state$",
+  "claimsLocales": "en"
+}'
+      output: '{
+  "responseCode": "200"
+}'
+
+   Mimoto_ESignet_OAuthDetailsRequest_GoogleLogin_MockSdJwt_03_sid:
+      endPoint: /v1/esignet/authorization/v2/oauth-details
+      description: Retrieve fresh Google-login authentication details for the Mock SD-JWT invalid wallet scenario
+      uniqueIdentifier: TC_Mimoto_OAuthDetailsRequest_GoogleLogin_MockSdJwt_03
+      role: resident
+      restMethod: post
+      additionalDependencies: TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_05
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/OAuthDetailsRequest/OAuthDetailsRequest
+      outputTemplate: mimoto/responseCode
+      input: '{
+  "requestTime": "$TIMESTAMP$",
+  "clientId": "$GETCLIENTIDFORMOCKFROMMIMOTOISSUERS$",
+  "scope": "mock_identity_vc_ldp",
+  "responseType": "code",
+  "redirectUri": "$INJIREDIRECTURI$",
+  "display": "popup",
+  "prompt": "login",
+  "acrValues": "mosip:idp:acr:generated-code mosip:idp:acr:linked-wallet mosip:idp:acr:biometrics",
+  "nonce": "$UNIQUENONCEVALUEFORESIGNET$",
+  "state": "$ID:IssuersAuthorize_GoogleLogin_MockSdJwt_ForNeg_InvalidWallet_sid_state$",
+  "claimsLocales": "en"
+}'
+      output: '{
+  "responseCode": "200"
+}'
+
+   Mimoto_ESignet_OAuthDetailsRequest_GoogleLogin_MockSdJwt_04_sid:
+      endPoint: /v1/esignet/authorization/v2/oauth-details
+      description: Retrieve fresh Google-login authentication details for the Mock SD-JWT invalid state scenario
+      uniqueIdentifier: TC_Mimoto_OAuthDetailsRequest_GoogleLogin_MockSdJwt_04
+      role: resident
+      restMethod: post
+      additionalDependencies: TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_06
+      checkOnlyStatusCodeInResponse: true
+      inputTemplate: mimoto/LoginFlow/DownloadMockSdJwtCredential/OAuthDetailsRequest/OAuthDetailsRequest
+      outputTemplate: mimoto/responseCode
+      input: '{
+  "requestTime": "$TIMESTAMP$",
+  "clientId": "$GETCLIENTIDFORMOCKFROMMIMOTOISSUERS$",
+  "scope": "mock_identity_vc_ldp",
+  "responseType": "code",
+  "redirectUri": "$INJIREDIRECTURI$",
+  "display": "popup",
+  "prompt": "login",
+  "acrValues": "mosip:idp:acr:generated-code mosip:idp:acr:linked-wallet mosip:idp:acr:biometrics",
+  "nonce": "$UNIQUENONCEVALUEFORESIGNET$",
+  "state": "$ID:IssuersAuthorize_GoogleLogin_MockSdJwt_ForNeg_InvalidState_sid_state$",
+  "claimsLocales": "en"
+}'
+      output: '{
+  "responseCode": "200"
+}'

@@ -1,5 +1,9 @@
 package io.mosip.mimoto.service.impl;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.mosip.mimoto.dto.ErrorDTO;
 import io.mosip.mimoto.dto.openid.VerifierDTO;
 import io.mosip.mimoto.dto.resident.VerifiablePresentationSessionData;
@@ -23,13 +27,16 @@ import io.mosip.openID4VP.dcql.query.DCQLQuery;
 import io.mosip.openID4VP.exceptions.OpenID4VPExceptions;
 import io.mosip.openID4VP.verifier.VerifierResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 import static io.mosip.openID4VP.authorizationRequest.WalletConfigDefaultsKt.getDefaultClientIdPrefixesSupported;
 import static io.mosip.openID4VP.authorizationRequest.WalletConfigDefaultsKt.getDefaultEncryptionAlgorithmSupported;
@@ -44,10 +51,26 @@ public class OpenID4VPService {
     private static final String ES256 = "ES256";
     private static final String ED_DSA = "EdDSA";
 
+    private static final String VERIFIER_TRUST_ANCHORS_KEY = "openid4vpVerifierTrustAnchors";
+    private static final String SKIP_RESPONSE_URI_HOST_MATCH_KEY = "openid4vpSkipResponseUriHostMatch";
+    // Reject content after the JSON value (e.g. two arrays), so a malformed property is not partially trusted
+    private static final ObjectMapper OBJECT_MAPPER =
+            new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+
     private final VerifierService verifierService;
 
-    public OpenID4VPService(VerifierService verifierService) {
+    // mosip.inji.* properties shared with mobile, e.g. openid4vpVerifierTrustAnchors.
+    // Case-insensitive snapshot taken once at startup, as environment variables bind lower-cased keys
+    private final Map<String, String> injiConfig;
+
+    public OpenID4VPService(VerifierService verifierService, @Qualifier("injiConfig") Map<String, String> injiConfig) {
         this.verifierService = verifierService;
+
+        Map<String, String> config = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        if (injiConfig != null) {
+            config.putAll(injiConfig);
+        }
+        this.injiConfig = Collections.unmodifiableMap(config);
     }
 
     public OpenID4VP create(String presentationId, List<Verifier> trustedVerifiers, boolean validateTrustedVerifier) {
@@ -72,19 +95,61 @@ public class OpenID4VPService {
                 getDefaultResponseTypeSupported(),
                 defaultConfig.isPresentationDefinitionUriSupported(),
                 trustedVerifiers != null ? trustedVerifiers : List.of(),
-                validateTrustedVerifier
+                validateTrustedVerifier,
+                getVerifierTrustAnchors(),
+                isResponseUriHostMatchSkipped()
         );
     }
 
+    private String getInjiConfigValue(String key) {
+        return injiConfig.get(key);
+    }
+
     /**
-     * Authenticates the verifier authorization request and returns the presentation definition
-     * for Draft-23 (Presentation Exchange) requests. Returns {@code null} for DCQL requests
-     * or when {@code presentationId} or {@code authRequest} are missing.
+     * Reads {@code mosip.inji.openid4vpSkipResponseUriHostMatch}. When {@code true}, an x509_san_dns request is
+     * accepted even if its response_uri host differs from the client_id DNS name. Dev/test only: a missing or
+     * non-"true" value means the check stays on.
+     */
+    private boolean isResponseUriHostMatchSkipped() {
+        String value = getInjiConfigValue(SKIP_RESPONSE_URI_HOST_MATCH_KEY);
+        return value != null && Boolean.parseBoolean(value.trim());
+    }
+
+    /**
+     * Reads {@code mosip.inji.openid4vpVerifierTrustAnchors}: a JSON array of base64 DER root CA certificates used
+     * to validate the x5c chain of x509_hash and x509_san_dns verifiers. A missing or malformed value means no trust
+     * anchors.
+     */
+    private List<String> getVerifierTrustAnchors() {
+        String json = getInjiConfigValue(VERIFIER_TRUST_ANCHORS_KEY);
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        try {
+            JsonNode node = OBJECT_MAPPER.readTree(json);
+            if (!node.isArray()) {
+                log.warn("{} must be a JSON array of strings; ignoring it", VERIFIER_TRUST_ANCHORS_KEY);
+                return List.of();
+            }
+            List<String> anchors = new ArrayList<>();
+            for (JsonNode element : node) {
+                if (!element.isTextual()) {
+                    log.warn("{} must contain only strings; ignoring it", VERIFIER_TRUST_ANCHORS_KEY);
+                    return List.of();
+                }
+                anchors.add(element.asText());
+            }
+            return anchors;
+        } catch (JsonProcessingException e) {
+            log.warn("Could not parse {} as JSON, ignoring it: {}", VERIFIER_TRUST_ANCHORS_KEY, e.getMessage());
+            return List.of();
+        }
+    }
+
+    /**
+     * Extracts the presentation definition from the VerifiablePresentationSessionData object.
      *
-     * @param presentationId                 presentation session identifier from session data
-     * @param authRequest                    raw authorization request from session data
-     * @param isVerifierClientPreregistered  whether the verifier client is pre-registered
-     * @return the presentation definition for Presentation Exchange requests, otherwise {@code null}
+     * @return The presentation definition if found, null otherwise.
      */
     public PresentationDefinition resolvePresentationDefinition(
             String presentationId, String authRequest, boolean isVerifierClientPreregistered)

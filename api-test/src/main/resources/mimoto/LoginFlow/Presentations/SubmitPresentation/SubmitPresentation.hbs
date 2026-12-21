@@ -3,6 +3,10 @@
     "cookieName": "{{cookieName}}",
     "walletId": "{{walletId}}",
     "presentationId": "{{presentationId}}",
-    "errorCode": "{{errorCode}}",
-    "errorMessage": "{{errorMessage}}"
+    "selectedCredentials": [
+        {{#each selectedCredentials}}
+            "{{this}}"
+            {{#unless @last}},{{/unless}}
+        {{/each}}
+    ]
 }

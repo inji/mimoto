@@ -2,6 +2,14 @@ package io.mosip.mimoto.constant;
 
 public class SwaggerLiteralConstants {
 
+    /* Device Registration Controller */
+    public static final String DEVICE_NAME = "Device Registration";
+    public static final String DEVICE_DESCRIPTION = "Registers wallet device keys after platform attestation, used to gate get-token";
+    public static final String DEVICE_NONCE_SUMMARY = "Get a single-use nonce";
+    public static final String DEVICE_NONCE_DESCRIPTION = "Returns a nonce for device registration or for a device proof on get-token. Each nonce is accepted once and expires after expires_in seconds.";
+    public static final String DEVICE_REGISTER_SUMMARY = "Register a device key";
+    public static final String DEVICE_REGISTER_DESCRIPTION = "Verifies a platform attestation (Play Integrity on Android, App Attest on iOS) requested with base64url(SHA-256(nonce + JWK thumbprint)) and registers the device public key. Returns 201 with no body.";
+
     /* Attestation Controller */
     public static final String ATTESTATION_NAME = "Attestation";
     public static final String ATTESTATION_DESCRIPTION = "All the attestation related endpoints";
@@ -56,7 +64,7 @@ public class SwaggerLiteralConstants {
     public static final String ISSUERS_GET_ISSUER_CONFIGURATION_SUMMARY = "Retrieve specific issuer's and its corresponding authorization server well-known config";
     public static final String ISSUERS_GET_ISSUER_CONFIGURATION_DESCRIPTION = "This endpoint allows you to retrieve the well-known configuration of a specific issuer and its corresponding authorization server";
     public static final String ISSUERS_AUTHORIZE_SUMMARY = "Build OpenID4VCI authorization URL";
-    public static final String ISSUERS_AUTHORIZE_DESCRIPTION = "Creates a PKCE session and a DPoP session keyed by the same OAuth state, and returns the authorization URL including ui_locales and dpop_jkt. Guest callers receive a SESSION cookie. Inji Web should store the returned state for the UI session and open authorizationUrl.";
+    public static final String ISSUERS_AUTHORIZE_DESCRIPTION = "Creates a PKCE session and a DPoP session keyed by the same OAuth state. When the authorization server advertises PAR and the push succeeds, the returned authorizationUrl contains only client_id and request_uri. If PAR is optional and the push fails, or PAR is not advertised, the URL is the full authorization query string. Guest callers receive a SESSION cookie. Inji Web should store the returned state for the UI session and open authorizationUrl.";
 
     /* Issuers V2 Controller */
     public static final String ISSUERS_V2_NAME = "Issuers V2";

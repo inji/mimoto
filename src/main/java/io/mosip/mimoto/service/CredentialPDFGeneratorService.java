@@ -15,8 +15,10 @@ import com.itextpdf.html2pdf.resolver.font.DefaultFontProvider;
 import com.itextpdf.kernel.pdf.PdfWriter;
 import com.nimbusds.jose.util.Base64URL;
 import io.mosip.injivcrenderer.InjiVcRenderer;
+import io.mosip.mimoto.config.CredentialStatusDisplayConfig;
 import io.mosip.mimoto.constant.CredentialFormat;
 import io.mosip.mimoto.exception.CredentialPdfGenerationException;
+import io.mosip.mimoto.exception.VPNotCreatedException;
 import io.mosip.mimoto.constant.LdpVcV1Constants;
 import io.mosip.mimoto.constant.LdpVcV2Constants;
 import io.mosip.mimoto.constant.SdJwtVcConstants;
@@ -24,13 +26,16 @@ import io.mosip.mimoto.dto.IssuerDTO;
 import io.mosip.mimoto.dto.mimoto.CredentialIssuerDisplayResponse;
 import io.mosip.mimoto.dto.mimoto.CredentialSupportedDisplayResponse;
 import io.mosip.mimoto.dto.mimoto.CredentialsSupportedResponse;
+import io.mosip.mimoto.dto.mimoto.PdfCredentialStatus;
 import io.mosip.mimoto.dto.mimoto.VCCredentialResponse;
 import io.mosip.mimoto.dto.openid.presentation.PresentationDefinitionDTO;
+import io.mosip.mimoto.model.CredentialDisplayStatus;
 import io.mosip.mimoto.model.QRCodeType;
 import io.mosip.mimoto.service.impl.PresentationServiceImpl;
 import io.mosip.mimoto.util.LocaleUtils;
 import io.mosip.mimoto.util.SvgFixerUtil;
 import io.mosip.mimoto.util.Utilities;
+import io.mosip.mimoto.util.mdoc.MdocDisplayModelBuilder;
 import static io.mosip.mimoto.util.IssuerConfigUtil.toTitleCase;
 import io.mosip.pixelpass.PixelPass;
 import lombok.extern.slf4j.Slf4j;
@@ -55,6 +60,8 @@ import java.util.stream.Stream;
 @Service
 public class CredentialPDFGeneratorService {
 
+    private static final String STATUS_NAMESPACE_KEY = "CredentialStatus";
+
     private record SelectedFace(String key, String face) {}
 
     private final ObjectMapper objectMapper;
@@ -71,7 +78,11 @@ public class CredentialPDFGeneratorService {
 
     private final SvgFixerUtil svgFixerUtil;
 
-    public CredentialPDFGeneratorService(ObjectMapper objectMapper, PresentationServiceImpl presentationService, Utilities utilities, PixelPass pixelPass, CredentialFormatHandlerFactory credentialFormatHandlerFactory, InjiVcRenderer injiVcRenderer, SvgFixerUtil svgFixerUtil) {
+    private final CredentialStatusDisplayConfig credentialStatusDisplayConfig;
+
+    private final MdocDisplayModelBuilder mdocDisplayModelBuilder;
+
+    public CredentialPDFGeneratorService(ObjectMapper objectMapper, PresentationServiceImpl presentationService, Utilities utilities, PixelPass pixelPass, CredentialFormatHandlerFactory credentialFormatHandlerFactory, InjiVcRenderer injiVcRenderer, SvgFixerUtil svgFixerUtil, CredentialStatusDisplayConfig credentialStatusDisplayConfig, MdocDisplayModelBuilder mdocDisplayModelBuilder) {
         this.objectMapper = objectMapper;
         this.presentationService = presentationService;
         this.utilities = utilities;
@@ -79,6 +90,8 @@ public class CredentialPDFGeneratorService {
         this.credentialFormatHandlerFactory = credentialFormatHandlerFactory;
         this.injiVcRenderer = injiVcRenderer;
         this.svgFixerUtil = svgFixerUtil;
+        this.credentialStatusDisplayConfig = credentialStatusDisplayConfig;
+        this.mdocDisplayModelBuilder = mdocDisplayModelBuilder;
     }
 
     @Value("${mosip.inji.ovp.qrdata.pattern}")
@@ -101,27 +114,50 @@ public class CredentialPDFGeneratorService {
 
     private static final String CLAIM_169_KEY = "claim169";
     
-    public ByteArrayInputStream generatePdfForVerifiableCredential(String credentialConfigurationId, VCCredentialResponse vcCredentialResponse, IssuerDTO issuerDTO, CredentialsSupportedResponse credentialsSupportedResponse, String dataShareUrl, String credentialValidity, String locale) throws IOException, WriterException {
+    public ByteArrayInputStream generatePdfForVerifiableCredential(String credentialConfigurationId, VCCredentialResponse vcCredentialResponse, IssuerDTO issuerDTO, CredentialsSupportedResponse credentialsSupportedResponse, String dataShareUrl, String credentialValidity, String locale, PdfCredentialStatus pdfStatus) throws IOException, WriterException {
         // Check if the credential can support SVG based rendering
         if (isSvgBasedRenderingSupported(vcCredentialResponse)) {
             log.info("Detected LDP VC v2 credential with svg template, using InjiVcRenderer for PDF generation");
-            return generatePdfUsingSvgTemplate(vcCredentialResponse, issuerDTO, dataShareUrl);
-        } else {
-            log.info("Using v1 data model flow for credential");
-            // Get the appropriate processor based on format
-            CredentialFormatHandler processor = credentialFormatHandlerFactory.getHandler(vcCredentialResponse.getFormat());
+            return generatePdfUsingSvgTemplate(vcCredentialResponse, issuerDTO, dataShareUrl, locale, pdfStatus);
+        }
 
-            // Extract credential properties using the specific processor
-            Map<String, Object> credentialProperties = processor.extractCredentialClaims(vcCredentialResponse);
+        Optional<String> mdocTemplateUrl = resolveMdocTemplateUrl(vcCredentialResponse);
+        if (mdocTemplateUrl.isPresent()) {
+            log.info("Detected mso_mdoc credential with SVG template, using InjiVcRenderer for PDF generation");
+            return generatePdfUsingMdocSvgTemplate(
+                    vcCredentialResponse, issuerDTO, dataShareUrl, mdocTemplateUrl.get(), locale, pdfStatus);
+        }
 
-            // Load display properties using the specific processor
-            LinkedHashMap<String, Map<CredentialIssuerDisplayResponse, Object>> displayProperties =
-                    processor.loadDisplayPropertiesFromWellknown(credentialProperties, credentialsSupportedResponse, locale);
+        log.info("Using v1 data model flow for credential");
+        // Get the appropriate processor based on format
+        CredentialFormatHandler processor = credentialFormatHandlerFactory.getHandler(vcCredentialResponse.getFormat());
 
-            Map<String, Object> data = getPdfResourceFromVcProperties(displayProperties, credentialsSupportedResponse,
-                    vcCredentialResponse, issuerDTO, dataShareUrl, credentialValidity, locale);
+        // Extract credential properties using the specific processor
+        Map<String, Object> credentialProperties = processor.extractCredentialClaims(vcCredentialResponse);
 
-            return renderVCInCredentialTemplate(data, issuerDTO.getIssuer_id(), credentialConfigurationId);
+        // Load display properties using the specific processor
+        LinkedHashMap<String, Map<CredentialIssuerDisplayResponse, Object>> displayProperties =
+                processor.loadDisplayPropertiesFromWellknown(credentialProperties, credentialsSupportedResponse, locale);
+
+        Map<String, Object> data = getPdfResourceFromVcProperties(displayProperties, credentialsSupportedResponse,
+                vcCredentialResponse, issuerDTO, dataShareUrl, credentialValidity, locale, pdfStatus);
+
+        return renderVCInCredentialTemplate(data, issuerDTO.getIssuer_id(), credentialConfigurationId);
+    }
+
+    private Optional<String> resolveMdocTemplateUrl(VCCredentialResponse vcCredentialResponse) {
+        if (!CredentialFormat.MSO_MDOC.getFormat().equalsIgnoreCase(vcCredentialResponse.getFormat())) {
+            return Optional.empty();
+        }
+        Object credential = vcCredentialResponse.getCredential();
+        if (!(credential instanceof String encodedMdoc) || encodedMdoc.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            return mdocDisplayModelBuilder.resolveTemplateUrlForCredential(encodedMdoc);
+        } catch (Exception e) {
+            log.warn("Could not resolve mdoc SVG template; falling back to HTML PDF: {}", e.getMessage());
+            return Optional.empty();
         }
     }
 
@@ -132,7 +168,8 @@ public class CredentialPDFGeneratorService {
             IssuerDTO issuerDTO,
             String dataShareUrl,
             String credentialValidity,
-            String userLocale) throws IOException, WriterException {
+            String userLocale,
+            PdfCredentialStatus pdfStatus) throws IOException, WriterException {
 
         Map<String, Object> data = new HashMap<>();
 
@@ -170,6 +207,10 @@ public class CredentialPDFGeneratorService {
         data.put("backgroundImage", backgroundImage);
         data.put("titleName", credentialSupportedType);
         data.put("face", selectedFace.face());
+        CredentialDisplayStatus displayStatus = pdfStatus.status();
+        data.put("status", credentialStatusDisplayConfig.statusLabel(displayStatus, userLocale));
+        data.put("statusIcon", credentialStatusDisplayConfig.statusIconDataUri(displayStatus));
+        data.put("statusColor", credentialStatusDisplayConfig.statusColor(displayStatus));
         return data;
     }
 
@@ -370,7 +411,13 @@ public class CredentialPDFGeneratorService {
     }
 
     private String constructQRCodeWithAuthorizeRequest(VCCredentialResponse vcCredentialResponse, String dataShareUrl) throws WriterException, JsonProcessingException {
-        String qrData = buildOnlineSharingQrData(vcCredentialResponse, dataShareUrl);
+        String qrData;
+        try {
+            qrData = buildOnlineSharingQrData(vcCredentialResponse, dataShareUrl);
+        } catch (VPNotCreatedException e) {
+            log.warn("Skipping OnlineSharing QR: could not build a valid presentation request for format {}", vcCredentialResponse.getFormat());
+            return "";
+        }
         log.info("OnlineSharing QR payload length: {}", qrData.length());
         if (qrData.length() >= allowedQRDataSizeLimit) {
             log.warn("OnlineSharing QR payload exceeds allowed size limit {}. Skipping QR generation.", allowedQRDataSizeLimit);
@@ -440,43 +487,140 @@ public class CredentialPDFGeneratorService {
         return false;
     }
 
-    private ByteArrayInputStream generatePdfUsingSvgTemplate(VCCredentialResponse vcCredentialResponse, IssuerDTO issuerDTO, String dataShareUrl) {
+    private ByteArrayInputStream generatePdfUsingSvgTemplate(VCCredentialResponse vcCredentialResponse, IssuerDTO issuerDTO, String dataShareUrl, String locale, PdfCredentialStatus pdfStatus) {
         try {
-            // Get the ldp_vc credential and convert to string
-            String credentialJsonString = objectMapper.writeValueAsString(vcCredentialResponse.getCredential());
-
-            // Generate the QR code data to embed into the svg for Online Sharing
-            String qrCodeData = null;
-            if (QRCodeType.OnlineSharing.equals(issuerDTO.getQr_code_type())) {
-                qrCodeData = buildOnlineSharingQrData(vcCredentialResponse, dataShareUrl);
-                log.info("OnlineSharing SVG QR payload length: {}", qrCodeData.length());
-                if (qrCodeData.length() >= allowedQRDataSizeLimit) {
-                    log.warn("OnlineSharing SVG QR payload exceeds allowed size limit {}. Skipping QR embedding.", allowedQRDataSizeLimit);
-                    qrCodeData = null;
+            Object credentialPayload = vcCredentialResponse.getCredential();
+            // Copy the VC and set namespaced display status so issuer SVG placeholders can
+            // render status without overwriting original credentialSubject claims.
+            if (credentialPayload instanceof Map<?, ?> credentialMap) {
+                Map<String, Object> credential = new LinkedHashMap<>();
+                credentialMap.forEach((key, value) -> credential.put(String.valueOf(key), value));
+                Object credentialSubject = credential.get("credentialSubject");
+                if (credentialSubject instanceof List<?> subjects) {
+                    credential.put("credentialSubject", subjects.stream()
+                            .map(item -> enrichSubjectWithStatus(item, locale, pdfStatus))
+                            .toList());
+                } else {
+                    credential.put("credentialSubject", enrichSubjectWithStatus(credentialSubject, locale, pdfStatus));
                 }
+                credentialPayload = credential;
             }
-
-            // Generate list of rendered svg strings using InjiVcRenderer
-            List<Object> generatedSvgObjects = injiVcRenderer.generateCredentialDisplayContent(
-                    io.mosip.injivcrenderer.constants.CredentialFormat.LDP_VC, null, credentialJsonString, qrCodeData);
-
-            if (generatedSvgObjects.isEmpty()) {
-                throw new CredentialPdfGenerationException("PDF_GEN_001", "No SVG content generated for v2 credential");
-            }
-
-            List<String> svgStrings = generatedSvgObjects.stream()
-                    .map(Object::toString)
-                    .map(svgFixerUtil::addMissingOffsetToStopElements)
-                    .toList();
-
-            log.debug("Fixed {} SVG elements for PDF conversion", svgStrings.size());
-
-            String base64PdfContent = injiVcRenderer.convertSvgToPdf(svgStrings);
-            byte[] decodedPdfBytes = Base64URL.from(base64PdfContent).decode();
-            return new ByteArrayInputStream(decodedPdfBytes);
+            String credentialJsonString = objectMapper.writeValueAsString(credentialPayload);
+            return renderSvgJsonToPdf(credentialJsonString, vcCredentialResponse, issuerDTO, dataShareUrl, "v2 credential");
+        } catch (CredentialPdfGenerationException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Error generating PDF for v2 credential using InjiVcRenderer: {}", e.getMessage(), e);
             throw new CredentialPdfGenerationException("PDF_GEN_002", "Failed to generate PDF for v2 credential: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * Renders an mso_mdoc credential via hosted SVG Mustache templates.
+     * InjiVcRenderer only accepts LDP_VC, so a display model is passed instead of the raw mdoc.
+     */
+    private ByteArrayInputStream generatePdfUsingMdocSvgTemplate(
+            VCCredentialResponse vcCredentialResponse,
+            IssuerDTO issuerDTO,
+            String dataShareUrl,
+            String templateUrl,
+            String locale,
+            PdfCredentialStatus pdfStatus) {
+        try {
+            String encodedMdoc = ((String) vcCredentialResponse.getCredential()).trim();
+            Map<String, Object> displayModel = new LinkedHashMap<>(
+                    mdocDisplayModelBuilder.buildDisplayModel(encodedMdoc, templateUrl));
+            // Same CredentialStatus shape as LDP SVG so mdoc templates can bind status placeholders
+            displayModel.put(STATUS_NAMESPACE_KEY, buildCredentialStatusDisplay(locale, pdfStatus));
+            String displayModelJson = objectMapper.writeValueAsString(displayModel);
+            return renderSvgJsonToPdf(displayModelJson, vcCredentialResponse, issuerDTO, dataShareUrl, "mdoc credential");
+        } catch (CredentialPdfGenerationException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Error generating PDF for mdoc credential using InjiVcRenderer: {}", e.getMessage(), e);
+            throw new CredentialPdfGenerationException("PDF_GEN_002", "Failed to generate PDF for mdoc credential: " + e.getMessage(), e);
+        }
+    }
+
+    /** Shared SVG→PDF path: optional QR, InjiVcRenderer Mustache render, SVG fixups, PDF convert. */
+    private ByteArrayInputStream renderSvgJsonToPdf(
+            String displayJson,
+            VCCredentialResponse vcCredentialResponse,
+            IssuerDTO issuerDTO,
+            String dataShareUrl,
+            String credentialLabel) throws Exception {
+        String qrCodeData = resolveSvgQrCodeData(vcCredentialResponse, issuerDTO, dataShareUrl);
+
+        List<Object> generatedSvgObjects = injiVcRenderer.generateCredentialDisplayContent(
+                io.mosip.injivcrenderer.constants.CredentialFormat.LDP_VC, null, displayJson, qrCodeData);
+
+        if (generatedSvgObjects.isEmpty()) {
+            throw new CredentialPdfGenerationException("PDF_GEN_001", "No SVG content generated for " + credentialLabel);
+        }
+
+        List<String> svgStrings = generatedSvgObjects.stream()
+                .map(Object::toString)
+                .map(svgFixerUtil::addMissingOffsetToStopElements)
+                .toList();
+
+        log.debug("Fixed {} SVG elements for PDF conversion ({})", svgStrings.size(), credentialLabel);
+
+        String base64PdfContent = injiVcRenderer.convertSvgToPdf(svgStrings);
+        byte[] decodedPdfBytes = Base64URL.from(base64PdfContent).decode();
+        return new ByteArrayInputStream(decodedPdfBytes);
+    }
+
+    /**
+     * Builds QR payload for SVG templates. Same policy as HTML PDF: OnlineSharing OVP string,
+     * EmbeddedVC from the original credential (not display JSON), otherwise no QR.
+     */
+    private String resolveSvgQrCodeData(
+            VCCredentialResponse vcCredentialResponse,
+            IssuerDTO issuerDTO,
+            String dataShareUrl) throws JsonProcessingException {
+        if (QRCodeType.OnlineSharing.equals(issuerDTO.getQr_code_type())) {
+            try {
+                String qrCodeData = buildOnlineSharingQrData(vcCredentialResponse, dataShareUrl);
+                log.info("OnlineSharing SVG QR payload length: {}", qrCodeData.length());
+                if (qrCodeData.length() >= allowedQRDataSizeLimit) {
+                    log.warn("OnlineSharing SVG QR payload exceeds allowed size limit {}. Skipping QR embedding.", allowedQRDataSizeLimit);
+                    return "";
+                }
+                return qrCodeData;
+            } catch (VPNotCreatedException e) {
+                log.warn("Skipping OnlineSharing SVG QR: could not build a valid presentation request for format {}",
+                        vcCredentialResponse.getFormat());
+                return "";
+            }
+        }
+        if (QRCodeType.EmbeddedVC.equals(issuerDTO.getQr_code_type())) {
+            // QR from original credential; display JSON is only for Mustache placeholders
+            String qrCodeData = pixelPass.generateQRData(
+                    objectMapper.writeValueAsString(vcCredentialResponse.getCredential()), "");
+            if (qrCodeData.length() >= allowedQRDataSizeLimit) {
+                log.warn("EmbeddedVC SVG QR payload exceeds allowed size limit {}. Skipping QR embedding.", allowedQRDataSizeLimit);
+                return "";
+            }
+            return qrCodeData;
+        }
+        return "";
+    }
+
+    private Map<String, Object> enrichSubjectWithStatus(Object subjectPayload, String locale, PdfCredentialStatus pdfStatus) {
+        Map<String, Object> subject = new LinkedHashMap<>();
+        if (subjectPayload instanceof Map<?, ?> subjectMap) {
+            subjectMap.forEach((key, value) -> subject.put(String.valueOf(key), value));
+        }
+        subject.put(STATUS_NAMESPACE_KEY, buildCredentialStatusDisplay(locale, pdfStatus));
+        return subject;
+    }
+
+    private Map<String, Object> buildCredentialStatusDisplay(String locale, PdfCredentialStatus pdfStatus) {
+        CredentialDisplayStatus displayStatus = pdfStatus.status();
+        Map<String, Object> statusDisplay = new LinkedHashMap<>();
+        statusDisplay.put("value", credentialStatusDisplayConfig.statusLabel(displayStatus, locale));
+        statusDisplay.put("color", credentialStatusDisplayConfig.statusColor(displayStatus));
+        statusDisplay.put("icon", credentialStatusDisplayConfig.statusIconDataUri(displayStatus));
+        return statusDisplay;
     }
 }
