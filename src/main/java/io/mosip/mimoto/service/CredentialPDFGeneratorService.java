@@ -60,7 +60,7 @@ import java.util.stream.Stream;
 @Service
 public class CredentialPDFGeneratorService {
 
-    private static final String STATUS_NAMESPACE_KEY = "CredentialStatus";
+    static final String DISPLAY_STATUS_KEY = "displayStatus";
 
     private record SelectedFace(String key, String face) {}
 
@@ -490,20 +490,10 @@ public class CredentialPDFGeneratorService {
     private ByteArrayInputStream generatePdfUsingSvgTemplate(VCCredentialResponse vcCredentialResponse, IssuerDTO issuerDTO, String dataShareUrl, String locale, PdfCredentialStatus pdfStatus) {
         try {
             Object credentialPayload = vcCredentialResponse.getCredential();
-            // Copy the VC and set namespaced display status so issuer SVG placeholders can
-            // render status without overwriting original credentialSubject claims.
+            // Copy the VC and attach display status at the root so issuer SVG placeholders
+            // can render the badge without overwriting credentialSubject claims.
             if (credentialPayload instanceof Map<?, ?> credentialMap) {
-                Map<String, Object> credential = new LinkedHashMap<>();
-                credentialMap.forEach((key, value) -> credential.put(String.valueOf(key), value));
-                Object credentialSubject = credential.get("credentialSubject");
-                if (credentialSubject instanceof List<?> subjects) {
-                    credential.put("credentialSubject", subjects.stream()
-                            .map(item -> enrichSubjectWithStatus(item, locale, pdfStatus))
-                            .toList());
-                } else {
-                    credential.put("credentialSubject", enrichSubjectWithStatus(credentialSubject, locale, pdfStatus));
-                }
-                credentialPayload = credential;
+                credentialPayload = copyCredentialWithDisplayStatus(credentialMap, locale, pdfStatus);
             }
             String credentialJsonString = objectMapper.writeValueAsString(credentialPayload);
             return renderSvgJsonToPdf(credentialJsonString, vcCredentialResponse, issuerDTO, dataShareUrl, "v2 credential");
@@ -530,8 +520,8 @@ public class CredentialPDFGeneratorService {
             String encodedMdoc = ((String) vcCredentialResponse.getCredential()).trim();
             Map<String, Object> displayModel = new LinkedHashMap<>(
                     mdocDisplayModelBuilder.buildDisplayModel(encodedMdoc, templateUrl));
-            // Same CredentialStatus shape as LDP SVG so mdoc templates can bind status placeholders
-            displayModel.put(STATUS_NAMESPACE_KEY, buildCredentialStatusDisplay(locale, pdfStatus));
+            // Same displayStatus shape as LDP SVG so mdoc templates can bind status placeholders
+            displayModel.put(DISPLAY_STATUS_KEY, buildCredentialStatusDisplay(locale, pdfStatus));
             String displayModelJson = objectMapper.writeValueAsString(displayModel);
             return renderSvgJsonToPdf(displayModelJson, vcCredentialResponse, issuerDTO, dataShareUrl, "mdoc credential");
         } catch (CredentialPdfGenerationException e) {
@@ -606,13 +596,12 @@ public class CredentialPDFGeneratorService {
         return "";
     }
 
-    private Map<String, Object> enrichSubjectWithStatus(Object subjectPayload, String locale, PdfCredentialStatus pdfStatus) {
-        Map<String, Object> subject = new LinkedHashMap<>();
-        if (subjectPayload instanceof Map<?, ?> subjectMap) {
-            subjectMap.forEach((key, value) -> subject.put(String.valueOf(key), value));
-        }
-        subject.put(STATUS_NAMESPACE_KEY, buildCredentialStatusDisplay(locale, pdfStatus));
-        return subject;
+    private Map<String, Object> copyCredentialWithDisplayStatus(
+            Map<?, ?> credentialMap, String locale, PdfCredentialStatus pdfStatus) {
+        Map<String, Object> credential = new LinkedHashMap<>();
+        credentialMap.forEach((key, value) -> credential.put(String.valueOf(key), value));
+        credential.put(DISPLAY_STATUS_KEY, buildCredentialStatusDisplay(locale, pdfStatus));
+        return credential;
     }
 
     private Map<String, Object> buildCredentialStatusDisplay(String locale, PdfCredentialStatus pdfStatus) {

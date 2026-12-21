@@ -204,7 +204,7 @@ OpenAPI: `docs/api-documentation-openapi.json`. Postman: Check Credential Status
 | library crypto code (e.g. `err_signature_verification_failed`, `err_vc_expired`) | `verificationStatus == false` | **400** |
 | `signature_verification_failed` | guest PDF, crypto fail that is not expiry | existing PDF error |
 
-No `credential_revoked` / `credential_suspended` / `credential_expired` download errors. Those states are data on the credential. Status-list fetch/validation failures do not fail download or refresh; `statusChecks` are stored empty.
+No `credential_revoked` / `credential_suspended` / `credential_expired` download errors. Those states are data on the credential. Status-list fetch/validation failures do not fail download; the credential is stored without status checks. Refresh returns HTTP 502 and leaves the previous status fields unchanged.
 
 `CredentialStatusException` extends `VCVerificationException`.
 
@@ -222,7 +222,34 @@ Guest PDF catches `CredentialStatusException` if thrown and still generates the 
 | pass | purpose + `error` | Yes | store without `statusChecks` |
 | pass + errorCode contains `EXPIRED` | as above | Yes | `isExpired=true` |
 
-## 7. Inji Web
+## 7. SVG PDF templates
+
+HTML PDFs already receive `$status`, `$statusColor`, and `$statusIcon`. SVG templates need matching Mustache placeholders. For LDP VC and mdoc SVG rendering, the PDF generator adds a render-only object named `displayStatus` on the JSON passed to InjiVcRenderer. Issuer claims, including a `credentialSubject.CredentialStatus` field, stay as issued.
+
+Add these placeholders to the SVG template:
+
+```text
+{{/displayStatus/value}}
+{{/displayStatus/color}}
+{{/displayStatus/icon}}
+```
+
+Example badge fragment:
+
+```xml
+<image href="{{/displayStatus/icon}}" x="20" y="20" width="18" height="18"/>
+<text x="44" y="34" fill="{{/displayStatus/color}}">{{/displayStatus/value}}</text>
+```
+
+| Field | Content |
+|---|---|
+| `displayStatus.value` | Localized label: Valid, Revoked, Suspended, Expired, or Pending |
+| `displayStatus.color` | Status color, for example `#2E7D32` |
+| `displayStatus.icon` | Status icon as a `data:image/...` URI |
+
+Issuer `CredentialStatus` claims stay on `{{/credentialSubject/CredentialStatus/...}}` when the credential has that field. `displayStatus` is a generic display field on the render copy; it is not stored, verified, or shared as part of the credential. Hosted SVG templates in inji-config need these placeholders before the badge appears on the PDF.
+
+## 8. Inji Web
 
 Inji Web does not fetch the list. It consumes the wallet APIs.
 
@@ -230,10 +257,11 @@ Inji Web does not fetch the list. It consumes the wallet APIs.
 |---|---|
 | 200 download / status + `statusChecks` | show per-purpose `valid`; revoked/suspended still on the card |
 | 200 + `isExpired=true` | expired copy; credential is stored |
-| download/refresh 200 with empty `statusChecks` after status-list failure | credential kept; status unknown until a later successful check |
+| download 200 with empty `statusChecks` after status-list failure | credential kept; status unknown until a later successful check |
+| refresh 502 after status-list failure | stored status left unchanged; retry the check |
 | crypto `VCVerificationException` | existing signature / verifier copy; not stored |
 
-## 8. Out of scope
+## 9. Out of scope
 
 - Caching the status list CWT based on ttl (every check GETs a live list; no offline reuse)
 - Attestation Revocation List (ARL)
