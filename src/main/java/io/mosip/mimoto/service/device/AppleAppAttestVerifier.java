@@ -14,6 +14,8 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigInteger;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -164,19 +166,22 @@ public class AppleAppAttestVerifier implements PlatformAttestationVerifier {
         }
     }
 
-    private Long checkExtensions(Map<?, ?> extensions) {
+    Long checkExtensions(Map<?, ?> extensions) {
         if (extensions == null) {
             log.debug("App Attest authenticator data has no extensions; skipping validation category check");
             return null;
         }
-        Object category = extensions.get(VALIDATION_CATEGORY_KEY);
-        if (category != null) {
-            check(category instanceof Long value && config.getAllowedValidationCategories().contains(value.intValue()),
+        Object rawCategory = extensions.get(VALIDATION_CATEGORY_KEY);
+        Long category = null;
+        if (rawCategory != null) {
+            check(rawCategory instanceof byte[] bytes && bytes.length == 4, "app validation category must be four bytes");
+            category = Integer.toUnsignedLong(ByteBuffer.wrap((byte[]) rawCategory).order(ByteOrder.LITTLE_ENDIAN).getInt());
+            check(config.getAllowedValidationCategories().contains(category.intValue()),
                     "app validation category not accepted: " + category);
         }
         Object bundleVersion = extensions.get(BUNDLE_VERSION_KEY);
         check(bundleVersion == null || bundleVersion instanceof String, "bundle version is not a string");
-        return (Long) category;
+        return category;
     }
 
     private boolean aaguidAllowed(byte[] aaguid) {
