@@ -119,7 +119,8 @@ public final class MdocSelectiveDisclosureUtil {
         }
 
         String trimmed = mdoc.trim();
-        boolean isStandardBase64 = trimmed.contains("+") || trimmed.contains("/") || trimmed.endsWith("=");
+        boolean isStandardBase64 = !trimmed.contains("-") && !trimmed.contains("_")
+                && (trimmed.contains("+") || trimmed.contains("/") || trimmed.endsWith("="));
         DataItem root = decodeRoot(decodeBase64(trimmed, isStandardBase64));
 
         DataItem filteredRoot = filterRoot(root, parseSelectedClaims(selectedClaims));
