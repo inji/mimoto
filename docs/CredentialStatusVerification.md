@@ -247,8 +247,6 @@ Example badge fragment:
 | `displayStatus.color` | Status color, for example `#2E7D32` |
 | `displayStatus.icon` | Status icon as a `data:image/...` URI |
 
-Issuer `CredentialStatus` claims stay on `{{/credentialSubject/CredentialStatus/...}}` when the credential has that field. `displayStatus` is a generic display field on the render copy; it is not stored, verified, or shared as part of the credential. Hosted SVG templates in inji-config need these placeholders before the badge appears on the PDF.
-
 ## 8. Inji Web
 
 Inji Web does not fetch the list. It consumes the wallet APIs.
