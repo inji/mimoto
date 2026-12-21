@@ -7,6 +7,7 @@ import com.nimbusds.jose.jwk.OctetKeyPair;
 import com.nimbusds.jose.jwk.RSAKey;
 import io.mosip.mimoto.constant.BindingMethod;
 import io.mosip.mimoto.constant.SigningAlgorithm;
+import io.mosip.mimoto.exception.InvalidRequestException;
 import lombok.extern.slf4j.Slf4j;
 import org.bouncycastle.asn1.pkcs.RSAPublicKey;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,7 +19,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
+
+import static io.mosip.mimoto.exception.ErrorConstants.INVALID_REQUEST;
 
 @Component
 @Slf4j
@@ -44,7 +48,8 @@ public class BindingMethodUtil {
 
     /**
      * Selects the binding method to use based on the issuer's advertised list and the
-     * configured wallet priority order. Falls back to did:jwk if no match or list is empty.
+     * configured wallet priority order. Falls back to did:jwk if the issuer list is missing or empty;
+     * throws InvalidRequestException if a non-empty list has no method the wallet supports.
      */
     public BindingMethod selectBindingMethod(List<String> issuerSupportedBindingMethods) {
         if (issuerSupportedBindingMethods == null || issuerSupportedBindingMethods.isEmpty()) {
@@ -55,17 +60,20 @@ public class BindingMethodUtil {
         log.info("Selecting binding method — issuer supports: {}, wallet priority: {}", issuerSupportedBindingMethods, priorityList);
         BindingMethod selected = priorityList.stream()
                 .filter(issuerSupportedBindingMethods::contains)
-                .findFirst()
                 .map(method -> {
                     try {
                         return BindingMethod.fromString(method);
                     } catch (IllegalArgumentException e) {
-                        return DEFAULT_BINDING_METHOD;
+                        log.warn("Skipping unsupported binding method: {}", method);
+                        return null;
                     }
                 })
-                .orElseGet(() -> {
-                    log.warn("No matching binding method found in issuer list: {}, falling back to {}", issuerSupportedBindingMethods, DEFAULT_BINDING_METHOD);
-                    return DEFAULT_BINDING_METHOD;
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElseThrow(() -> {
+                    log.error("No supported binding method found in issuer list: {}, wallet priority: {}", issuerSupportedBindingMethods, priorityList);
+                    return new InvalidRequestException(INVALID_REQUEST.getErrorCode(),
+                            "No compatible cryptographic binding method. Issuer supports: " + issuerSupportedBindingMethods);
                 });
         log.info("Selected binding method: {}", selected);
         return selected;

@@ -5,6 +5,7 @@ import io.mosip.mimoto.dto.mimoto.CredentialIssuerWellKnownResponse;
 import io.mosip.mimoto.dto.mimoto.CredentialsSupportedResponse;
 import io.mosip.mimoto.dto.mimoto.Draft13VCCredentialRequest;
 import io.mosip.mimoto.exception.InvalidRequestException;
+import io.mosip.mimoto.util.BindingMethodUtil;
 import io.mosip.mimoto.util.Draft13CredentialRequestBuilder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,8 @@ class Draft13CredentialRequestServiceTest {
     private Draft13CredentialRequestBuilder draft13CredentialRequestBuilder;
     @Mock
     private KeyPairRetrievalService keyPairService;
+    @Mock
+    private BindingMethodUtil bindingMethodUtil;
 
     private Draft13CredentialRequestService service;
     private IssuerDTO issuerDTO;
@@ -36,7 +39,7 @@ class Draft13CredentialRequestServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new Draft13CredentialRequestService(draft13CredentialRequestBuilder, keyPairService);
+        service = new Draft13CredentialRequestService(draft13CredentialRequestBuilder, keyPairService, bindingMethodUtil);
         ReflectionTestUtils.setField(service, "signingAlgorithmsPriorityOrder", "ED25519,ES256K,ES256,RS256");
 
         issuerDTO = new IssuerDTO();
