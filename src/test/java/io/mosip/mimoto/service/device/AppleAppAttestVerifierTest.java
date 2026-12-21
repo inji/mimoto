@@ -87,6 +87,38 @@ public class AppleAppAttestVerifierTest {
     }
 
     @Test
+    public void acceptsAllowedValidationCategoryEncodedAsFourLittleEndianBytes() {
+        // App Store (4) as Apple encodes it: h'04000000'
+        Map<String, Object> extensions = Map.of(AppleAppAttestVerifier.VALIDATION_CATEGORY_KEY, new byte[]{4, 0, 0, 0});
+
+        Long category = verifier(ATTESTED_AT).checkExtensions(extensions);
+
+        assertEquals(4L, category);
+    }
+
+    @Test
+    public void rejectsValidationCategoryThatIsNotAllowed() {
+        // TestFlight (2), while only App Store (4) is allowed by default
+        Map<String, Object> extensions = Map.of(AppleAppAttestVerifier.VALIDATION_CATEGORY_KEY, new byte[]{2, 0, 0, 0});
+
+        assertRejected("app validation category not accepted: 2", () -> verifier(ATTESTED_AT).checkExtensions(extensions));
+    }
+
+    @Test
+    public void rejectsValidationCategoryThatIsNotFourBytes() {
+        Map<String, Object> extensions = Map.of(AppleAppAttestVerifier.VALIDATION_CATEGORY_KEY, new byte[]{4, 0});
+
+        assertRejected("app validation category must be four bytes", () -> verifier(ATTESTED_AT).checkExtensions(extensions));
+    }
+
+    @Test
+    public void rejectsValidationCategoryEncodedAsInteger() {
+        Map<String, Object> extensions = Map.of(AppleAppAttestVerifier.VALIDATION_CATEGORY_KEY, 4L);
+
+        assertRejected("app validation category must be four bytes", () -> verifier(ATTESTED_AT).checkExtensions(extensions));
+    }
+
+    @Test
     public void acceptsUrlSafeBase64() {
         String urlSafe = Base64.getUrlEncoder().withoutPadding().encodeToString(Base64.getDecoder().decode(attestation));
         assertEquals(KEY_ID, verify(urlSafe, CHALLENGE).get("keyId"));
