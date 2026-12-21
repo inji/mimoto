@@ -87,7 +87,7 @@ public class AppleAppAttestVerifierTest {
     }
 
     @Test
-    public void acceptsAllowedValidationCategoryEncodedAsFourLittleEndianBytes() {
+    public void should_returnCategory_when_allowedCategoryUsesFourLittleEndianBytes() {
         // App Store (4) as Apple encodes it: h'04000000'
         Map<String, Object> extensions = Map.of(AppleAppAttestVerifier.VALIDATION_CATEGORY_KEY, new byte[]{4, 0, 0, 0});
 
@@ -97,7 +97,7 @@ public class AppleAppAttestVerifierTest {
     }
 
     @Test
-    public void rejectsValidationCategoryThatIsNotAllowed() {
+    public void should_rejectCategory_when_categoryIsNotAllowed() {
         // TestFlight (2), while only App Store (4) is allowed by default
         Map<String, Object> extensions = Map.of(AppleAppAttestVerifier.VALIDATION_CATEGORY_KEY, new byte[]{2, 0, 0, 0});
 
@@ -105,14 +105,14 @@ public class AppleAppAttestVerifierTest {
     }
 
     @Test
-    public void rejectsValidationCategoryThatIsNotFourBytes() {
+    public void should_rejectCategory_when_categoryIsNotFourBytes() {
         Map<String, Object> extensions = Map.of(AppleAppAttestVerifier.VALIDATION_CATEGORY_KEY, new byte[]{4, 0});
 
         assertRejected("app validation category must be four bytes", () -> verifier(ATTESTED_AT).checkExtensions(extensions));
     }
 
     @Test
-    public void rejectsValidationCategoryEncodedAsInteger() {
+    public void should_rejectCategory_when_categoryIsEncodedAsInteger() {
         Map<String, Object> extensions = Map.of(AppleAppAttestVerifier.VALIDATION_CATEGORY_KEY, 4L);
 
         assertRejected("app validation category must be four bytes", () -> verifier(ATTESTED_AT).checkExtensions(extensions));
