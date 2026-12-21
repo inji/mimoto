@@ -803,13 +803,14 @@ public class WalletPresentationServiceImpl implements WalletPresentationService 
     }
 
     /**
-     * Signs SD-JWT JB-JWT tokens. The library provides unsigned KB-JWTs (header.payload) per credential UUID.
-     * Mimoto signs each one and returns the signatures.
+     * Signs each unsigned VP token. LDP_VC uses detached JWT signing; SD-JWT signs the KB-JWT
+     * payload bytes provided by the library. Signers are cached per algorithm.
      */
-    private SdJwtVPTokenSigningResult signSdJwtFormat(UnsignedVPToken unsignedVPToken, String walletId, String base64Key) throws JOSEException, KeyGenerationException, DecryptionException {
-        UnsignedSdJwtVPToken sdJwtToken = (UnsignedSdJwtVPToken) unsignedVPToken;
-        Map<String, String> uuidToUnsignedKBT = sdJwtToken.getUuidToUnsignedKBT();
+    private List<VPTokenSigningResult> signVPTokens(
+            List<UnsignedVPToken> tokens, String walletId, String base64Key)
+            throws JOSEException, KeyGenerationException, DecryptionException {
 
+        List<VPTokenSigningResult> results = new ArrayList<>();
         // Cache one signer per algorithm so multiple credentials sharing an alg reuse the same key fetch
         Map<SigningAlgorithm, JWSSigner> signerCache = new EnumMap<>(SigningAlgorithm.class);
 

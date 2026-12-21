@@ -7,7 +7,6 @@ import io.mosip.mimoto.dto.mimoto.Draft13VCCredentialRequest;
 import io.mosip.mimoto.dto.mimoto.VCCredentialResponse;
 import io.mosip.mimoto.dto.mimoto.VerifiableCredentialResponse;
 import io.mosip.mimoto.exception.CredentialProcessingException;
-import io.mosip.mimoto.exception.DPoPChallengeException;
 import io.mosip.mimoto.exception.ExternalServiceUnavailableException;
 import io.mosip.mimoto.exception.InvalidCredentialResourceException;
 import io.mosip.mimoto.exception.InvalidRequestException;
@@ -61,8 +60,9 @@ public class Draft13VCDownloadHandler implements VCDownloadHandler {
         VerifiableCredentialResponse response;
 
         try {
-            response = restApiClient.postApi(credentialEndpoint, MediaType.APPLICATION_JSON,
-                    vcCredentialRequest, VerifiableCredentialResponse.class, accessToken);
+            response = credentialApiClient.postCredentialApi(credentialEndpoint, MediaType.APPLICATION_JSON,
+                    vcCredentialRequest, VerifiableCredentialResponse.class,
+                    tokenResponse.getAccess_token(), tokenResponse.getToken_type(), dPoPProof);
         } catch (Exception e) {
             String message = String.format("Unable to download credential from issuerId: %s, credentialConfigurationId: %s", issuerId, credentialConfigId);
             throw new ExternalServiceUnavailableException(SERVER_UNAVAILABLE.getErrorCode(), message, e);
