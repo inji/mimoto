@@ -187,11 +187,27 @@ class MdocDisplayModelBuilderTest {
     }
 
     @Test
-    void should_display_first_entry_value_when_map_has_several_entries() {
+    void should_preserve_child_keys_when_map_has_several_entries() {
         Map<String, Object> claims = claimsFor(
                 "{\"elementIdentifier\":\"address\",\"elementValue\":{\"city\":\"Pune\",\"country\":\"IN\"}}");
 
-        assertEquals("Pune", claims.get("address"));
+        assertEquals(Map.of("city", "Pune", "country", "IN"), claims.get("address"));
+    }
+
+    @Test
+    void should_preserve_basic_vehicle_info_child_keys_for_mvrc_template() {
+        Map<String, Object> claims = claimsFor(
+                "{\"elementIdentifier\":\"basic_vehicle_info\",\"elementValue\":{\"make\":\"Example\",\"commercial_name\":\"Model\"}}");
+
+        assertEquals(Map.of("make", "Example", "commercial_name", "Model"), claims.get("basic_vehicle_info"));
+    }
+
+    @Test
+    void should_preserve_single_entry_map_when_key_is_not_the_element_identifier() {
+        Map<String, Object> claims = claimsFor(
+                "{\"elementIdentifier\":\"basic_vehicle_info\",\"elementValue\":{\"make\":\"Example\"}}");
+
+        assertEquals(Map.of("make", "Example"), claims.get("basic_vehicle_info"));
     }
 
     @Test

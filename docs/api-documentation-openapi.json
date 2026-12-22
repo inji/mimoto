@@ -5222,10 +5222,12 @@
                     "lastCheckedAt": {
                         "type": "string",
                         "format": "date-time",
+                        "nullable": true,
                         "description": "Time at which the credential status was last checked"
                     },
                     "isExpired": {
                         "type": "boolean",
+                        "nullable": true,
                         "description": "Whether the credential was expired at the last check. Null when expiry has not been checked."
                     }
                 }
@@ -5260,10 +5262,12 @@
                     "lastCheckedAt": {
                         "type": "string",
                         "format": "date-time",
+                        "nullable": true,
                         "description": "Time at which the credential status was last checked"
                     },
                     "isExpired": {
                         "type": "boolean",
+                        "nullable": true,
                         "description": "Whether the credential was expired at the last check. Null when expiry has not been checked."
                     }
                 }
