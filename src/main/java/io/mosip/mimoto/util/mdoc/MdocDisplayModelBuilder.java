@@ -169,16 +169,18 @@ public class MdocDisplayModelBuilder {
                 }
                 namespaceClaims.put(elementIdentifier, MISSING);
             } else {
-                Object elementValue = unwrapMap(issuerSignedItem.get(ELEMENT_VALUE));
+                Object elementValue = unwrapMap(issuerSignedItem.get(ELEMENT_VALUE), elementIdentifier);
                 namespaceClaims.put(elementIdentifier, toDisplayValue(elementValue, elementIdentifier, 0));
             }
         }
     }
 
-    // Issuers may send a scalar as a map such as {"birth_date": <date>} (ISO/IEC TS 23220-2);
-    // templates need the value itself, so a non-empty map is shown as its first entry's value.
-    private static Object unwrapMap(Object value) {
-        if (value instanceof Map<?, ?> map && !map.isEmpty()) {
+    // Issuers may send a scalar as a map such as {"birth_date": <date>} (ISO/IEC TS 23220-2).
+    // Unwrap only those single-value wrappers. Structured claims such as basic_vehicle_info
+    // must keep their child keys for SVG templates.
+    private static Object unwrapMap(Object value, String elementIdentifier) {
+        if (value instanceof Map<?, ?> map && map.size() == 1
+                && (map.containsKey(elementIdentifier) || DATE_ELEMENTS.contains(elementIdentifier))) {
             return map.values().iterator().next();
         }
         return value;

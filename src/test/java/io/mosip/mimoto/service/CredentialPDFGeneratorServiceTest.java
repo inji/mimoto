@@ -33,6 +33,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -236,21 +237,111 @@ class CredentialPDFGeneratorServiceTest {
     }
 
     @Test
-    void should_namespaceSvgStatusWithoutOverwritingIssuerStatusClaim() throws Exception {
-        Map<String, Object> subject = ReflectionTestUtils.invokeMethod(
+    void should_attachSvgDisplayStatusWithoutOverwritingIssuerCredentialStatusClaim() throws Exception {
+        Map<String, Object> issuerStatus = Map.of("level", "Gold");
+        Map<String, Object> credential = ReflectionTestUtils.invokeMethod(
                 credentialPDFGeneratorService,
-                "enrichSubjectWithStatus",
-                Map.of("status", "Employed", "name", "John Doe"),
+                "copyCredentialWithDisplayStatus",
+                Map.of(
+                        "credentialSubject", Map.of(
+                                "name", "John Doe",
+                                "CredentialStatus", issuerStatus)),
                 "en",
                 PdfCredentialStatus.of(List.of(), false, true));
 
-        assertNotNull(subject);
-        assertEquals("Employed", subject.get("status"));
-        assertTrue(subject.get("CredentialStatus") instanceof Map<?, ?>);
-        Map<?, ?> namespacedStatus = (Map<?, ?>) subject.get("CredentialStatus");
-        assertEquals("Valid", namespacedStatus.get("value"));
-        assertEquals("#2E7D32", namespacedStatus.get("color"));
-        assertTrue(namespacedStatus.get("icon").toString().startsWith("data:image/"));
+        assertNotNull(credential);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> subject = (Map<String, Object>) credential.get("credentialSubject");
+        assertEquals("Gold", ((Map<?, ?>) subject.get("CredentialStatus")).get("level"));
+        assertTrue(credential.get("displayStatus") instanceof Map<?, ?>);
+        Map<?, ?> displayStatus = (Map<?, ?>) credential.get("displayStatus");
+        assertEquals("Valid", displayStatus.get("value"));
+        assertEquals("#2E7D32", displayStatus.get("color"));
+        assertTrue(displayStatus.get("icon").toString().startsWith("data:image/"));
+        assertNull(subject.get("displayStatus"));
+    }
+
+    @Test
+    void should_passRootDisplayStatusToLdpSvgRenderer() throws Exception {
+        Map<String, Object> issuerStatus = new HashMap<>();
+        issuerStatus.put("level", "Gold");
+        Map<String, Object> credentialSubject = new HashMap<>();
+        credentialSubject.put("name", "John Doe");
+        credentialSubject.put("CredentialStatus", issuerStatus);
+
+        Map<String, Object> credentialMap = new HashMap<>();
+        credentialMap.put(CONTEXT, List.of(V2_CONTEXT_URL));
+        credentialMap.put("credentialSubject", credentialSubject);
+        credentialMap.put(RENDER_METHOD, List.of(Map.of(TEMPLATE, "<svg></svg>",
+                RENDER_SUITE, SVG_MUSTACHE_RENDER_SUITE)));
+
+        VCCredentialResponse localVcResponse = VCCredentialResponse.builder()
+                .format("ldp_vc")
+                .credential(credentialMap)
+                .build();
+
+        issuerDTO.setQr_code_type(QRCodeType.None);
+        when(objectMapper.writeValueAsString(any())).thenReturn("{}");
+        when(injiVcRenderer.generateCredentialDisplayContent(any(), any(), anyString(), any()))
+                .thenReturn(List.of("<svg></svg>"));
+        when(svgFixerUtil.addMissingOffsetToStopElements(anyString())).thenAnswer(inv -> inv.getArgument(0));
+        when(injiVcRenderer.convertSvgToPdf(anyList())).thenReturn("AQID");
+
+        ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
+                "TestCredential", localVcResponse, issuerDTO, credentialsSupportedResponse,
+                "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
+
+        assertNotNull(result);
+        ArgumentCaptor<Object> renderJson = ArgumentCaptor.forClass(Object.class);
+        verify(objectMapper).writeValueAsString(renderJson.capture());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> renderCredential = (Map<String, Object>) renderJson.getValue();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> renderSubject = (Map<String, Object>) renderCredential.get("credentialSubject");
+        assertEquals("Gold", ((Map<?, ?>) renderSubject.get("CredentialStatus")).get("level"));
+        assertTrue(renderCredential.get("displayStatus") instanceof Map<?, ?>);
+        assertFalse(credentialMap.containsKey("displayStatus"));
+        assertEquals("Gold", issuerStatus.get("level"));
+    }
+
+    @Test
+    void should_passRootDisplayStatusToMdocSvgRenderer() throws Exception {
+        String encodedMdoc = "encoded-mdoc-cbor";
+        String templateUrl = "https://inji.github.io/inji-config/mdoc/org.iso.18013.5.1.mDL.svg";
+        VCCredentialResponse mdocResponse = VCCredentialResponse.builder()
+                .format("mso_mdoc")
+                .credential(encodedMdoc)
+                .build();
+        issuerDTO.setQr_code_type(QRCodeType.None);
+
+        when(mdocDisplayModelBuilder.resolveTemplateUrlForCredential(encodedMdoc))
+                .thenReturn(Optional.of(templateUrl));
+        when(mdocDisplayModelBuilder.buildDisplayModel(encodedMdoc, templateUrl))
+                .thenReturn(Map.of(
+                        "claims", Map.of(),
+                        "portraits", Map.of(),
+                        "signatures", Map.of(),
+                        "renderMethod", List.of(Map.of("template", Map.of("id", templateUrl)))
+                ));
+        when(objectMapper.writeValueAsString(any())).thenReturn("{\"claims\":{}}");
+        when(injiVcRenderer.generateCredentialDisplayContent(any(), any(), anyString(), any()))
+                .thenReturn(List.of("<svg></svg>"));
+        when(svgFixerUtil.addMissingOffsetToStopElements(anyString())).thenAnswer(inv -> inv.getArgument(0));
+        when(injiVcRenderer.convertSvgToPdf(anyList())).thenReturn("AQID");
+
+        ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
+                "mdl", mdocResponse, issuerDTO, credentialsSupportedResponse,
+                "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
+
+        assertNotNull(result);
+        ArgumentCaptor<Object> renderJson = ArgumentCaptor.forClass(Object.class);
+        verify(objectMapper).writeValueAsString(renderJson.capture());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> displayModel = (Map<String, Object>) renderJson.getValue();
+        assertTrue(displayModel.get("displayStatus") instanceof Map<?, ?>);
+        Map<?, ?> displayStatus = (Map<?, ?>) displayModel.get("displayStatus");
+        assertEquals("Valid", displayStatus.get("value"));
+        assertFalse(displayModel.containsKey("CredentialStatus"));
     }
 
     @Test

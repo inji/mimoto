@@ -22,9 +22,9 @@ public class CredentialStatusResponseDTO {
     @Schema(description = "Status purposes recorded for the credential. valid=false means revoked or suspended for that purpose. Empty list when status has not been checked.")
     private List<CredentialStatusCheck> statusChecks;
 
-    @Schema(description = "Time at which the credential status was last checked")
+    @Schema(description = "Time at which the credential status was last checked", nullable = true)
     private Instant lastCheckedAt;
 
-    @Schema(description = "Whether the credential was expired at the last check. Null when expiry has not been checked.")
+    @Schema(description = "Whether the credential was expired at the last check. Null when expiry has not been checked.", nullable = true)
     private Boolean isExpired;
 }
