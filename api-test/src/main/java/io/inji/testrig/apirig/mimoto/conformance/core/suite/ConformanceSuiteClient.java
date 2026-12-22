@@ -237,7 +237,7 @@ public class ConformanceSuiteClient {
 			if (response.getStatusCode() == 404) {
 				// The runner entry is gone once a module finishes or the server restarts.
 				ConformanceModuleStatus status = getModuleStatus(testId);
-				if (stopStates.contains(status)) {
+				if (stopStates.contains(status) && status.hasEnded()) {
 					return failIfUnrequestedInterrupt(testId, status, states);
 				}
 				throw new IllegalStateException("Test " + testId + " no longer running, persisted status " + status);

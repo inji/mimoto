@@ -73,6 +73,14 @@ final class CredentialSelector {
 		}
 		List<RequiredCredentialSet> requiredSets = new ArrayList<>();
 		JSONArray credentialSets = matchingCredentials.optJSONArray("credentialSets");
+		if (credentialSets == null || credentialSets.isEmpty()) {
+			// Without credential_sets every query is required.
+			for (int i = 0; i < queryGroups.length(); i++) {
+				if (!credentialByQueryId.containsKey(queryGroups.getJSONObject(i).getString("queryId"))) {
+					return selections;
+				}
+			}
+		}
 		for (int i = 0; credentialSets != null && i < credentialSets.length(); i++) {
 			JSONObject credentialSet = credentialSets.getJSONObject(i);
 			if (!credentialSet.optBoolean("required", true)) {

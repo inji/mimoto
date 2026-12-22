@@ -280,6 +280,9 @@ public class ConformancePlanTest extends MimotoUtil implements ITest {
 		if (!report.hasEnded()) {
 			throw new AdminTestException(moduleName + ": module still " + report.finalStatus() + " after " + ConformanceConfig.moduleTimeoutSeconds() + "s, left as is" + walletNote);
 		}
+		if (report.productProblem() != null) {
+			throw new AdminTestException(moduleName + ": result " + report.result() + " but the wallet misbehaved" + walletNote);
+		}
 		if (!scenario.expectedResults().contains(report.result())) {
 			List<String> failures = suite.getFailureMessages(report.testId());
 			throw new AdminTestException(moduleName + ": result " + report.result() + ", expected " + scenario.expectedResults() + walletNote + (failures.isEmpty() ? "" : ". Suite failures: " + failures));
