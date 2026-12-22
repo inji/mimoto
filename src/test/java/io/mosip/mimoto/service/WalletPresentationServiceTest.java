@@ -2665,6 +2665,19 @@ public class WalletPresentationServiceTest {
         assertEquals(List.of("$['org.iso.18013.5.1']['given_name']"), result.get("mdoc-cred-1"));
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    public void should_skipNullValuedPath_when_fieldFilterPatternOccursInNull() throws Exception {
+        Map<String, Object> elements = new LinkedHashMap<>();
+        elements.put("given_name", null);
+        elements.put("given_name_national_character", "Paul");
+
+        Map<String, List<String>> result = resolvePeMdocClaimsForHeldElements(
+                elements, new Filter("string", "ul"));
+
+        assertEquals(List.of("$['org.iso.18013.5.1']['given_name_national_character']"), result.get("mdoc-cred-1"));
+    }
+
     @SuppressWarnings("unchecked")
     private Map<String, List<String>> resolvePeMdocClaimsForHeldElements(List<String> heldElements) throws Exception {
         Map<String, Object> elements = new LinkedHashMap<>();

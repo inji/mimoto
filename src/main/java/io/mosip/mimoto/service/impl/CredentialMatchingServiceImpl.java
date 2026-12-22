@@ -518,7 +518,16 @@ public class CredentialMatchingServiceImpl implements CredentialMatchingService 
             // Claims grouped by namespace, so Presentation Exchange paths like
             // $['org.iso.18013.5.1']['given_name'] resolve against the credential
             Map<String, ?> extractedMap = credentialFormatHandler.extractAllCredentialProperties(vc);
-            return extractedMap == null ? Collections.emptyMap() : asStringObjectMap(extractedMap.get("sdClaimValues"));
+            Map<String, Object> values = new LinkedHashMap<>(extractedMap == null
+                    ? Collections.emptyMap() : asStringObjectMap(extractedMap.get("sdClaimValues")));
+            // The docType descriptor field ($.docType) is not a namespace claim, so expose it explicitly
+            if (vc.getCredential() instanceof String mdoc) {
+                String docType = MdocSelectiveDisclosureUtil.docType(mdoc);
+                if (docType != null) {
+                    values.put("docType", docType);
+                }
+            }
+            return values;
         } else {
             throw new InvalidRequestException(UNSUPPORTED_FORMAT.getErrorCode(), "Unsupported credential format: " + format);
         }

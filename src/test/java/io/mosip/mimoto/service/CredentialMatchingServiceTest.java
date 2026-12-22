@@ -2953,6 +2953,36 @@ public class CredentialMatchingServiceTest {
     }
 
     @Test
+    public void should_matchMdoc_when_descriptorRequiresDocTypeField() throws Exception {
+        when(credentialFormatHandlerFactory.getHandler(CredentialFormat.MSO_MDOC.getFormat()))
+                .thenReturn(credentialFormatHandler);
+        doReturn(Map.of("sdClaimValues", Map.of(MdocTestData.ISO_NAMESPACE, Map.of("given_name", "Alice"))))
+                .when(credentialFormatHandler).extractAllCredentialProperties(any(VCCredentialResponse.class));
+
+        assertTrue(invokeMatchesInputDescriptor(mdocCredentialResponse(MdocTestData.MDL_DOC_TYPE),
+                mdocDescriptorWithDocTypeField(MdocTestData.MDL_DOC_TYPE, MdocTestData.MDL_DOC_TYPE)));
+    }
+
+    @Test
+    public void should_rejectMdoc_when_docTypeFieldFilterDoesNotMatch() throws Exception {
+        when(credentialFormatHandlerFactory.getHandler(CredentialFormat.MSO_MDOC.getFormat()))
+                .thenReturn(credentialFormatHandler);
+        doReturn(Map.of("sdClaimValues", Map.of(MdocTestData.ISO_NAMESPACE, Map.of("given_name", "Alice"))))
+                .when(credentialFormatHandler).extractAllCredentialProperties(any(VCCredentialResponse.class));
+
+        assertFalse(invokeMatchesInputDescriptor(mdocCredentialResponse(MdocTestData.MDL_DOC_TYPE),
+                mdocDescriptorWithDocTypeField(MdocTestData.MDL_DOC_TYPE, "org.example.photoid.1")));
+    }
+
+    private InputDescriptor mdocDescriptorWithDocTypeField(String id, String docTypePattern) {
+        Fields docType = new Fields(List.of("$.docType"), null, null, null,
+                new io.mosip.openID4VP.authorizationRequest.presentationDefinition.Filter("string", docTypePattern), null);
+        Fields givenName = new Fields(List.of("$['org.iso.18013.5.1']['given_name']"), null, null, null, null, null);
+        return new InputDescriptor(id, null, null, Map.of("mso_mdoc", Map.of("alg", List.of("ES256"))),
+                new Constraints(List.of(docType, givenName), null));
+    }
+
+    @Test
     public void should_rejectCredential_when_mdocDocTypeDiffers() throws Exception {
         assertFalse(invokeMatchesInputDescriptor(mdocCredentialResponse("org.example.photoid.1"),
                 mdocDescriptor(MdocTestData.MDL_DOC_TYPE)));

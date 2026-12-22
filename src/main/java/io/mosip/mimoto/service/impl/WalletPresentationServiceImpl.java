@@ -689,8 +689,12 @@ public class WalletPresentationServiceImpl implements WalletPresentationService 
 
     private boolean holdsMatchingValue(String path, Filter filter, Map<MdocClaim, Object> heldClaims) {
         MdocClaim claim = MdocSelectiveDisclosureUtil.parse(path);
-        return claim != null && heldClaims.containsKey(claim)
-                && CredentialMatchingServiceImpl.matchesFilter(String.valueOf(heldClaims.get(claim)), filter);
+        if (claim == null || !heldClaims.containsKey(claim)) {
+            return false;
+        }
+        Object value = heldClaims.get(claim);
+        // A null value never satisfies a filter, as in credential matching
+        return filter == null || (value != null && CredentialMatchingServiceImpl.matchesFilter(value, filter));
     }
 
     /**
