@@ -5,7 +5,7 @@ ApiTestRig will test the working of APIs of the MOSIP modules.
 
 ## Helm chart
 * The `mimoto-apitestrig` helm chart is maintained in this repository at [helm/mimoto-apitestrig](../../helm/mimoto-apitestrig) (earlier it was consumed from `mosip/apitestrig` in `mosip-functional-tests`).
-* `install.sh` installs the chart directly from that local path as the helm release `mimoto-apitestrig`.
+* `install.sh` installs the chart from helm release `mimoto-apitestrig`.
 
 ## Install
 * Review `values.yaml` (overrides) and [chart values](../../helm/mimoto-apitestrig/values.yaml).
