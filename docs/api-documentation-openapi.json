@@ -3091,15 +3091,6 @@
                         }
                     },
                     {
-                        "name": "Accept-Language",
-                        "in": "query",
-                        "description": "Language preference in which the user expects the Verifiable Credential to be rendered",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
                         "name": "action",
                         "in": "query",
                         "description": "Controls how the credential should be displayed. If sent as download, the response will include a header to download the file. Defaults to inline.",
@@ -3240,6 +3231,13 @@
                                         "value": {
                                             "errorCode": "invalid_request",
                                             "errorMessage": "Accept header must be application/pdf"
+                                        }
+                                    },
+                                    "Invalid Accept-Language header": {
+                                        "description": "Invalid Accept-Language header",
+                                        "value": {
+                                            "errorCode": "invalid_request",
+                                            "errorMessage": "Locale must be a 2-letter code"
                                         }
                                     }
                                 }
