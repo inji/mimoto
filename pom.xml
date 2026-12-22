@@ -3,7 +3,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>io.inji</groupId>
     <artifactId>mimoto</artifactId>
-    <version>1.0.0-rc.1</version>
+    <version>1.0.0-rc.2-SNAPSHOT</version>
     <name>mimoto</name>
     <url>https://github.com/inji/mimoto</url>
     <description>Mobile server backend supporting Inji.</description>
@@ -49,7 +49,7 @@
         <maven.war.plugin.version>3.1.0</maven.war.plugin.version>
         <maven.surefire.plugin.version>2.22.0</maven.surefire.plugin.version>
         <maven.jacoco.version>0.8.11 </maven.jacoco.version>
-        <maven.sonar.plugin.version>5.8.0.7211</maven.sonar.plugin.version>
+        <maven.sonar.plugin.version>3.7.0.1746</maven.sonar.plugin.version>
         <maven.javadoc.version>3.6.3</maven.javadoc.version>
 
         <!-- spring -->
@@ -92,6 +92,7 @@
         <jandex.version>3.6.0</jandex.version>
         <titanium-json-ld.version>1.7.0</titanium-json-ld.version>
         <jsonld-common-java.version>1.19.0</jsonld-common-java.version>
+        <cbor.version>0.9</cbor.version>
         <sonar.coverage.exclusions>
             **/constant/**,**/config/**,**/httpfilter/**,**/cache/**,**/dto/**,**/entity/**,**/dbentity/**,**/model/**,**/exception/**,**/repository/**,**/security/**,**/*Config.java,**/*BootApplication.java,**/*VertxApplication.java,**/cbeffutil/**,**/core/http/**,**/util/**
         </sonar.coverage.exclusions>
@@ -153,12 +154,23 @@
         <dependency>
             <groupId>io.inji</groupId>
             <artifactId>vcverifier-jar</artifactId>
-            <version>1.10.0</version>
+            <version>1.11.0-SNAPSHOT</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>com.apicatalog</groupId>
+                    <artifactId>titanium-json-ld-jre8</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>com.upokecenter</groupId>
+            <artifactId>cbor</artifactId>
+            <version>4.5.6</version>
         </dependency>
         <dependency>
             <groupId>io.inji</groupId>
             <artifactId>inji-openid4vp-jar</artifactId>
-            <version>1.0.0-rc.1</version>
+            <version>1.0.0-rc.2-SNAPSHOT</version>
         </dependency>
         <dependency>
             <groupId>io.micrometer</groupId>
@@ -451,12 +463,12 @@
         <dependency>
             <groupId>io.inji</groupId>
             <artifactId>pixelpass-jar</artifactId>
-            <version>1.0.0-rc.1</version>
+            <version>1.0.0-rc.2-SNAPSHOT</version>
         </dependency>
         <dependency>
             <groupId>io.inji</groupId>
             <artifactId>injivcrenderer-jar</artifactId>
-            <version>1.0.0-rc.1</version>
+            <version>1.0.0-rc.2-SNAPSHOT</version>
         </dependency>
         <dependency>
             <groupId>org.apache.pdfbox</groupId>
@@ -539,6 +551,11 @@
             <groupId>decentralized-identity</groupId>
             <artifactId>jsonld-common-java</artifactId>
             <version>${jsonld-common-java.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>co.nstant.in</groupId>
+            <artifactId>cbor</artifactId>
+            <version>${cbor.version}</version>
         </dependency>
     </dependencies>
 

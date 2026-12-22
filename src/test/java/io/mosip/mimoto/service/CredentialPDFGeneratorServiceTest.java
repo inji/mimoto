@@ -5,6 +5,7 @@ import com.authlete.sd.Disclosure;
 import com.authlete.sd.SDJWT;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.mosip.injivcrenderer.InjiVcRenderer;
+import io.mosip.mimoto.config.CredentialStatusDisplayConfig;
 import io.mosip.mimoto.constant.LdpVcV1Constants;
 import io.mosip.mimoto.constant.LdpVcV2Constants;
 import io.mosip.mimoto.constant.SdJwtVcConstants;
@@ -14,12 +15,16 @@ import io.mosip.mimoto.dto.IssuerDTO;
 import io.mosip.mimoto.dto.LogoDTO;
 import io.mosip.mimoto.dto.mimoto.*;
 import io.mosip.mimoto.dto.openid.presentation.PresentationDefinitionDTO;
+import io.mosip.mimoto.model.CredentialStatusCheck;
+import io.mosip.mimoto.exception.ErrorConstants;
+import io.mosip.mimoto.exception.VPNotCreatedException;
 import io.mosip.mimoto.model.QRCodeType;
 import io.mosip.mimoto.service.impl.LdpVcCredentialFormatHandler;
 import io.mosip.mimoto.service.impl.PresentationServiceImpl;
 import io.mosip.mimoto.service.impl.VcSdJwtCredentialFormatHandler;
 import io.mosip.mimoto.util.SvgFixerUtil;
 import io.mosip.mimoto.util.Utilities;
+import io.mosip.mimoto.util.mdoc.MdocDisplayModelBuilder;
 import io.mosip.pixelpass.PixelPass;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,8 +33,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -43,6 +50,7 @@ import static io.mosip.mimoto.constant.LdpVcV2Constants.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -54,6 +62,8 @@ class CredentialPDFGeneratorServiceTest {
     @Mock private PixelPass pixelPass;
     @Mock private SvgFixerUtil svgFixerUtil;
     @Mock private InjiVcRenderer injiVcRenderer;
+    @Mock private MdocDisplayModelBuilder mdocDisplayModelBuilder;
+    @Spy private CredentialStatusDisplayConfig credentialStatusDisplayConfig = new CredentialStatusDisplayConfig();
     @Mock
     private CredentialFormatHandlerFactory credentialFormatHandlerFactory;
     @Mock
@@ -80,6 +90,8 @@ class CredentialPDFGeneratorServiceTest {
                 "image,face,photo,picture,portrait");
         lenient().when(presentationService.constructDcqlQuery(any()))
                 .thenReturn(Map.of("credentials", List.of(Map.of("id", "cred1", "format", "ldp_vc"))));
+        lenient().when(mdocDisplayModelBuilder.resolveTemplateUrlForCredential(anyString()))
+                .thenReturn(Optional.empty());
 
         setupTestData();
     }
@@ -160,9 +172,176 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "2025-12-31", "en");
+                "https://example.com/share", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
+    }
+
+    @Test
+    void should_generatePdf_when_storedStatusChecksAreProvided() throws Exception {
+        when(credentialFormatHandlerFactory.getHandler("ldp_vc")).thenReturn(credentialFormatHandler);
+        when(credentialFormatHandler.extractCredentialClaims(vcCredentialResponse))
+                .thenReturn(Map.of("name", "John Doe"));
+        when(utilities.getCredentialSupportedTemplateString(anyString(), anyString()))
+                .thenReturn("<html><body>Status: $status</body></html>");
+        issuerDTO.setQr_code_type(QRCodeType.None);
+
+        PdfCredentialStatus pdfStatus = PdfCredentialStatus.of(
+                List.of(new CredentialStatusCheck("revocation", true)), false, true);
+
+        Map<String, Object> data = ReflectionTestUtils.invokeMethod(
+                credentialPDFGeneratorService,
+                "getPdfResourceFromVcProperties",
+                new LinkedHashMap<String, Map<CredentialIssuerDisplayResponse, Object>>(),
+                credentialsSupportedResponse,
+                vcCredentialResponse,
+                issuerDTO,
+                "",
+                "2025-12-31",
+                "en",
+                pdfStatus);
+
+        assertNotNull(data);
+        assertEquals("Valid", data.get("status"));
+        assertEquals("#2E7D32", data.get("statusColor"));
+        assertTrue(data.get("statusIcon").toString().startsWith("data:image/"));
+
+        ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
+                "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
+                "", "2025-12-31", "en", pdfStatus);
+
+        assertNotNull(result);
+    }
+
+    @Test
+    void should_localizeStatusLabel_forFrenchLocale() throws Exception {
+        when(credentialFormatHandlerFactory.getHandler("ldp_vc")).thenReturn(credentialFormatHandler);
+        when(credentialFormatHandler.extractCredentialClaims(vcCredentialResponse))
+                .thenReturn(Map.of("name", "John Doe"));
+        issuerDTO.setQr_code_type(QRCodeType.None);
+
+        Map<String, Object> data = ReflectionTestUtils.invokeMethod(
+                credentialPDFGeneratorService,
+                "getPdfResourceFromVcProperties",
+                new LinkedHashMap<String, Map<CredentialIssuerDisplayResponse, Object>>(),
+                credentialsSupportedResponse,
+                vcCredentialResponse,
+                issuerDTO,
+                "",
+                "2025-12-31",
+                "fr",
+                PdfCredentialStatus.of(List.of(), false, true));
+
+        assertNotNull(data);
+        assertEquals("Valide", data.get("status"));
+    }
+
+    @Test
+    void should_attachSvgDisplayStatusWithoutOverwritingIssuerCredentialStatusClaim() throws Exception {
+        Map<String, Object> issuerStatus = Map.of("level", "Gold");
+        Map<String, Object> credential = ReflectionTestUtils.invokeMethod(
+                credentialPDFGeneratorService,
+                "copyCredentialWithDisplayStatus",
+                Map.of(
+                        "credentialSubject", Map.of(
+                                "name", "John Doe",
+                                "CredentialStatus", issuerStatus)),
+                "en",
+                PdfCredentialStatus.of(List.of(), false, true));
+
+        assertNotNull(credential);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> subject = (Map<String, Object>) credential.get("credentialSubject");
+        assertEquals("Gold", ((Map<?, ?>) subject.get("CredentialStatus")).get("level"));
+        assertTrue(credential.get("displayStatus") instanceof Map<?, ?>);
+        Map<?, ?> displayStatus = (Map<?, ?>) credential.get("displayStatus");
+        assertEquals("Valid", displayStatus.get("value"));
+        assertEquals("#2E7D32", displayStatus.get("color"));
+        assertTrue(displayStatus.get("icon").toString().startsWith("data:image/"));
+        assertNull(subject.get("displayStatus"));
+    }
+
+    @Test
+    void should_passRootDisplayStatusToLdpSvgRenderer() throws Exception {
+        Map<String, Object> issuerStatus = new HashMap<>();
+        issuerStatus.put("level", "Gold");
+        Map<String, Object> credentialSubject = new HashMap<>();
+        credentialSubject.put("name", "John Doe");
+        credentialSubject.put("CredentialStatus", issuerStatus);
+
+        Map<String, Object> credentialMap = new HashMap<>();
+        credentialMap.put(CONTEXT, List.of(V2_CONTEXT_URL));
+        credentialMap.put("credentialSubject", credentialSubject);
+        credentialMap.put(RENDER_METHOD, List.of(Map.of(TEMPLATE, "<svg></svg>",
+                RENDER_SUITE, SVG_MUSTACHE_RENDER_SUITE)));
+
+        VCCredentialResponse localVcResponse = VCCredentialResponse.builder()
+                .format("ldp_vc")
+                .credential(credentialMap)
+                .build();
+
+        issuerDTO.setQr_code_type(QRCodeType.None);
+        when(objectMapper.writeValueAsString(any())).thenReturn("{}");
+        when(injiVcRenderer.generateCredentialDisplayContent(any(), any(), anyString(), any()))
+                .thenReturn(List.of("<svg></svg>"));
+        when(svgFixerUtil.addMissingOffsetToStopElements(anyString())).thenAnswer(inv -> inv.getArgument(0));
+        when(injiVcRenderer.convertSvgToPdf(anyList())).thenReturn("AQID");
+
+        ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
+                "TestCredential", localVcResponse, issuerDTO, credentialsSupportedResponse,
+                "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
+
+        assertNotNull(result);
+        ArgumentCaptor<Object> renderJson = ArgumentCaptor.forClass(Object.class);
+        verify(objectMapper).writeValueAsString(renderJson.capture());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> renderCredential = (Map<String, Object>) renderJson.getValue();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> renderSubject = (Map<String, Object>) renderCredential.get("credentialSubject");
+        assertEquals("Gold", ((Map<?, ?>) renderSubject.get("CredentialStatus")).get("level"));
+        assertTrue(renderCredential.get("displayStatus") instanceof Map<?, ?>);
+        assertFalse(credentialMap.containsKey("displayStatus"));
+        assertEquals("Gold", issuerStatus.get("level"));
+    }
+
+    @Test
+    void should_passRootDisplayStatusToMdocSvgRenderer() throws Exception {
+        String encodedMdoc = "encoded-mdoc-cbor";
+        String templateUrl = "https://inji.github.io/inji-config/mdoc/org.iso.18013.5.1.mDL.svg";
+        VCCredentialResponse mdocResponse = VCCredentialResponse.builder()
+                .format("mso_mdoc")
+                .credential(encodedMdoc)
+                .build();
+        issuerDTO.setQr_code_type(QRCodeType.None);
+
+        when(mdocDisplayModelBuilder.resolveTemplateUrlForCredential(encodedMdoc))
+                .thenReturn(Optional.of(templateUrl));
+        when(mdocDisplayModelBuilder.buildDisplayModel(encodedMdoc, templateUrl))
+                .thenReturn(Map.of(
+                        "claims", Map.of(),
+                        "portraits", Map.of(),
+                        "signatures", Map.of(),
+                        "renderMethod", List.of(Map.of("template", Map.of("id", templateUrl)))
+                ));
+        when(objectMapper.writeValueAsString(any())).thenReturn("{\"claims\":{}}");
+        when(injiVcRenderer.generateCredentialDisplayContent(any(), any(), anyString(), any()))
+                .thenReturn(List.of("<svg></svg>"));
+        when(svgFixerUtil.addMissingOffsetToStopElements(anyString())).thenAnswer(inv -> inv.getArgument(0));
+        when(injiVcRenderer.convertSvgToPdf(anyList())).thenReturn("AQID");
+
+        ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
+                "mdl", mdocResponse, issuerDTO, credentialsSupportedResponse,
+                "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
+
+        assertNotNull(result);
+        ArgumentCaptor<Object> renderJson = ArgumentCaptor.forClass(Object.class);
+        verify(objectMapper).writeValueAsString(renderJson.capture());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> displayModel = (Map<String, Object>) renderJson.getValue();
+        assertTrue(displayModel.get("displayStatus") instanceof Map<?, ?>);
+        Map<?, ?> displayStatus = (Map<?, ?>) displayModel.get("displayStatus");
+        assertEquals("Valid", displayStatus.get("value"));
+        assertFalse(displayModel.containsKey("CredentialStatus"));
     }
 
     @Test
@@ -181,7 +360,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "", "", "en");
+                    "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             verify(pixelPass).generateQRData(anyString(), anyString());
             verify(presentationService, never()).constructPresentationDefinition(any());
@@ -204,7 +383,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "http://datashare.datashare/v1/datashare/get/static-policyid/static-subscriberid/test", "", "en");
+                    "http://datashare.datashare/v1/datashare/get/static-policyid/static-subscriberid/test", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             verify(presentationService).constructPresentationDefinition(any());
             verify(presentationService).constructDcqlQuery(any());
@@ -230,7 +409,30 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "http://datashare.datashare/v1/datashare/get/static-policyid/static-subscriberid/test", "", "en");
+                    "http://datashare.datashare/v1/datashare/get/static-policyid/static-subscriberid/test", "", "en", PdfCredentialStatus.of(List.of(), false, true));
+
+            assertNotNull(result);
+            mocked.verify(() -> Utilities.encodeToString(any(), anyString()), never());
+        }
+    }
+
+    @Test
+    void should_skipOnlineSharingQrAndStillGeneratePdf_when_presentationRequestCannotBeBuilt() throws Exception {
+        when(credentialFormatHandlerFactory.getHandler("ldp_vc")).thenReturn(credentialFormatHandler);
+        issuerDTO.setQr_code_type(QRCodeType.OnlineSharing);
+        when(utilities.getCredentialSupportedTemplateString(anyString(), anyString()))
+                .thenReturn("<html><body>Test</body></html>");
+        when(presentationService.constructPresentationDefinition(any()))
+                .thenThrow(new VPNotCreatedException(ErrorConstants.INVALID_REQUEST.getErrorMessage()));
+
+        try (MockedStatic<Utilities> mocked = mockStatic(Utilities.class)) {
+            mocked.when(() -> Utilities.encodeToString(any(), anyString()))
+                    .thenReturn("base64-encoded-qr");
+
+            ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
+                    "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
+                    "http://datashare.datashare/v1/datashare/get/static-policyid/static-subscriberid/test", "", "en",
+                    PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             mocked.verify(() -> Utilities.encodeToString(any(), anyString()), never());
@@ -257,7 +459,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en");
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
     }
@@ -279,7 +481,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en");
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
     }
@@ -303,7 +505,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "https://example.com/share", "", "en");
+                    "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
         }
@@ -330,7 +532,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en");
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         // Verify the PDF generation succeeded - formatValue was called internally
@@ -356,7 +558,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en");
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         // The formatValue method handles list formatting internally
@@ -386,7 +588,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en");
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         // formatValue should select "English Name" based on locale "en"
@@ -412,7 +614,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en");
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         // formatValue converts number to string internally
@@ -446,7 +648,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en");
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         // Indirectly tests that "photo" was used as fallback for $face variable
@@ -477,7 +679,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en");
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
     }
@@ -512,7 +714,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en");
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         // Should use "image" (highest priority) over "photo" and "picture"
@@ -553,7 +755,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en");
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         // Only "image" should be excluded from rowProperties. "face", "photo" and "portrait" should appear in rowProperties
@@ -591,7 +793,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en");
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         // All face-related keys should be excluded from rowProperties
@@ -625,7 +827,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en");
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         // Should handle gracefully when no face keys are available ($face will be null)
@@ -673,7 +875,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "credentialConfigId", sdJwtVcResponse, issuerDTO,
-                    credentialsSupportedResponse, "http://datashare.url", "2025-12-31", "en");
+                    credentialsSupportedResponse, "http://datashare.url", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             mockedUtilities.verify(() -> Utilities.maskValue("John Doe"));
@@ -711,7 +913,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en");
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
     }
@@ -744,7 +946,7 @@ class CredentialPDFGeneratorServiceTest {
         when(objectMapper.writeValueAsString(any())).thenReturn("{}");
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
-                "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse, "", "", "en");
+                "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse, "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);  // Verifies formatValue extracted "Bachelor's Degree"
     }
@@ -770,7 +972,7 @@ class CredentialPDFGeneratorServiceTest {
         when(objectMapper.writeValueAsString(any())).thenReturn("{}");
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
-                "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse, "", "", "en");
+                "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse, "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);  // Verifies formatValue joined to "Java, Spring, Boot"
     }
@@ -800,7 +1002,7 @@ class CredentialPDFGeneratorServiceTest {
         when(objectMapper.writeValueAsString(any())).thenReturn("{}");
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
-                "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse, "", "", "en");
+                "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse, "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);  // Verifies formatValue selected "English Name" for locale "en"
     }
@@ -826,7 +1028,7 @@ class CredentialPDFGeneratorServiceTest {
         when(objectMapper.writeValueAsString(any())).thenReturn("{}");
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
-                "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse, "", "", "en");
+                "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse, "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);  // Verifies formatValue returned "" for empty list
     }
@@ -852,14 +1054,14 @@ class CredentialPDFGeneratorServiceTest {
         when(objectMapper.writeValueAsString(any())).thenReturn("{}");
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
-                "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse, "", "", "en");
+                "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse, "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);  // Verifies formatValue converted 25 to "25"
     }
 
     @Test
     void testFormatValueWithMap_AtValue() throws Exception {
-        CredentialPDFGeneratorService service = new CredentialPDFGeneratorService(objectMapper, presentationService, utilities, pixelPass, credentialFormatHandlerFactory, injiVcRenderer, svgFixerUtil );
+        CredentialPDFGeneratorService service = new CredentialPDFGeneratorService(objectMapper, presentationService, utilities, pixelPass, credentialFormatHandlerFactory, injiVcRenderer, svgFixerUtil, credentialStatusDisplayConfig, mdocDisplayModelBuilder);
         Method formatValueMethod = CredentialPDFGeneratorService.class.getDeclaredMethod("formatValue", Object.class, String.class);
         formatValueMethod.setAccessible(true);
 
@@ -873,7 +1075,7 @@ class CredentialPDFGeneratorServiceTest {
 
     @Test
     void testFormatValueWithMap_Value() throws Exception {
-        CredentialPDFGeneratorService service = new CredentialPDFGeneratorService(objectMapper, presentationService, utilities, pixelPass, credentialFormatHandlerFactory, injiVcRenderer, svgFixerUtil );
+        CredentialPDFGeneratorService service = new CredentialPDFGeneratorService(objectMapper, presentationService, utilities, pixelPass, credentialFormatHandlerFactory, injiVcRenderer, svgFixerUtil, credentialStatusDisplayConfig, mdocDisplayModelBuilder);
         Method formatValueMethod = CredentialPDFGeneratorService.class.getDeclaredMethod("formatValue", Object.class, String.class);
         formatValueMethod.setAccessible(true);
 
@@ -887,7 +1089,7 @@ class CredentialPDFGeneratorServiceTest {
 
     @Test
     void testFormatValueWithListOfMaps_AtLanguageAndAtValue() throws Exception {
-        CredentialPDFGeneratorService service = new CredentialPDFGeneratorService(objectMapper, presentationService, utilities, pixelPass, credentialFormatHandlerFactory, injiVcRenderer, svgFixerUtil );
+        CredentialPDFGeneratorService service = new CredentialPDFGeneratorService(objectMapper, presentationService, utilities, pixelPass, credentialFormatHandlerFactory, injiVcRenderer, svgFixerUtil, credentialStatusDisplayConfig, mdocDisplayModelBuilder);
         Method formatValueMethod = CredentialPDFGeneratorService.class.getDeclaredMethod("formatValue", Object.class, String.class);
         formatValueMethod.setAccessible(true);
 
@@ -896,7 +1098,7 @@ class CredentialPDFGeneratorServiceTest {
         mapEn.put(LdpVcV2Constants.LANGUAGE, "en");
 
         Map<String, String> mapFr = new HashMap<>();
-        mapFr.put(LdpVcV2Constants.VALUE, "Ferme Vallée Verte");
+        mapFr.put(LdpVcV2Constants.VALUE, "Ferme Vallee Verte");
         mapFr.put(LdpVcV2Constants.LANGUAGE, "fr");
 
         Map<String, String> mapFil = new HashMap<>();
@@ -912,7 +1114,7 @@ class CredentialPDFGeneratorServiceTest {
         String resultNullLang = (String) formatValueMethod.invoke(service, value, null); // null language, should return empty string
 
         assertEquals("Green Valley Farm", resultEn);
-        assertEquals("Ferme Vallée Verte", resultFr);
+        assertEquals("Ferme Vallee Verte", resultFr);
         assertEquals("Bukid sa Luntiang Lambak", resultFil);
         assertEquals("", resultNoMatchingLang);
         assertEquals("", resultNullLang);
@@ -920,7 +1122,7 @@ class CredentialPDFGeneratorServiceTest {
 
     @Test
     void testFormatValueWithListOfMaps_LanguageAndValue() throws Exception {
-        CredentialPDFGeneratorService service = new CredentialPDFGeneratorService(objectMapper, presentationService, utilities, pixelPass, credentialFormatHandlerFactory, injiVcRenderer, svgFixerUtil );
+        CredentialPDFGeneratorService service = new CredentialPDFGeneratorService(objectMapper, presentationService, utilities, pixelPass, credentialFormatHandlerFactory, injiVcRenderer, svgFixerUtil, credentialStatusDisplayConfig, mdocDisplayModelBuilder);
         Method formatValueMethod = CredentialPDFGeneratorService.class.getDeclaredMethod("formatValue", Object.class, String.class);
         formatValueMethod.setAccessible(true);
 
@@ -929,7 +1131,7 @@ class CredentialPDFGeneratorServiceTest {
         mapEn.put(SdJwtVcConstants.LANGUAGE, "en");
 
         Map<String, String> mapFr = new HashMap<>();
-        mapFr.put(SdJwtVcConstants.VALUE, "Ferme Vallée Verte");
+        mapFr.put(SdJwtVcConstants.VALUE, "Ferme Vallee Verte");
         mapFr.put(SdJwtVcConstants.LANGUAGE, "fr");
 
         Map<String, String> mapFil = new HashMap<>();
@@ -945,7 +1147,7 @@ class CredentialPDFGeneratorServiceTest {
         String resultNullLang = (String) formatValueMethod.invoke(service, value, null); // null language, should return empty string
 
         assertEquals("Green Valley Farm", resultEn);
-        assertEquals("Ferme Vallée Verte", resultFr);
+        assertEquals("Ferme Vallee Verte", resultFr);
         assertEquals("Bukid sa Luntiang Lambak", resultFil);
         assertEquals("", resultNoMatchingLang);
         assertEquals("", resultNullLang);
@@ -953,7 +1155,7 @@ class CredentialPDFGeneratorServiceTest {
 
     @Test
     void testFormatValueWithListOfMaps_langAndValue() throws Exception {
-        CredentialPDFGeneratorService service = new CredentialPDFGeneratorService(objectMapper, presentationService, utilities, pixelPass, credentialFormatHandlerFactory, injiVcRenderer, svgFixerUtil );
+        CredentialPDFGeneratorService service = new CredentialPDFGeneratorService(objectMapper, presentationService, utilities, pixelPass, credentialFormatHandlerFactory, injiVcRenderer, svgFixerUtil, credentialStatusDisplayConfig, mdocDisplayModelBuilder);
         Method formatValueMethod = CredentialPDFGeneratorService.class.getDeclaredMethod("formatValue", Object.class, String.class);
         formatValueMethod.setAccessible(true);
 
@@ -962,7 +1164,7 @@ class CredentialPDFGeneratorServiceTest {
         mapEn.put(LdpVcV1Constants.LANGUAGE, "en");
 
         Map<String, String> mapFr = new HashMap<>();
-        mapFr.put(LdpVcV1Constants.VALUE, "Ferme Vallée Verte");
+        mapFr.put(LdpVcV1Constants.VALUE, "Ferme Vallee Verte");
         mapFr.put(LdpVcV1Constants.LANGUAGE, "fr");
 
         Map<String, String> mapFil = new HashMap<>();
@@ -978,7 +1180,7 @@ class CredentialPDFGeneratorServiceTest {
         String resultNullLang = (String) formatValueMethod.invoke(service, value, null); // null language, should return empty string
 
         assertEquals("Green Valley Farm", resultEn);
-        assertEquals("Ferme Vallée Verte", resultFr);
+        assertEquals("Ferme Vallee Verte", resultFr);
         assertEquals("Bukid sa Luntiang Lambak", resultFil);
         assertEquals("", resultNoMatchingLang);
         assertEquals("", resultNullLang);
@@ -1006,7 +1208,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", localVcResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en");
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer).generateCredentialDisplayContent(any(), any(), anyString(), any());
@@ -1049,7 +1251,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", localVcResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en");
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer).generateCredentialDisplayContent(any(), any(), anyString(), any());
@@ -1077,7 +1279,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vc, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en");
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), anyString(), anyString(), anyString());
@@ -1105,7 +1307,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vc, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en");
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), anyString(), anyString(), anyString());
@@ -1133,7 +1335,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", localVcResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en");
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), anyString(), anyString(), anyString());
@@ -1169,7 +1371,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
             "TestCredential", localVcResponse, issuerDTO, credentialsSupportedResponse,
-            "https://example.com/share", "", "en");
+            "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), anyString(), anyString(), anyString());
@@ -1205,7 +1407,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
             "TestCredential", localVcResponse, issuerDTO, credentialsSupportedResponse,
-            "https://example.com/share", "", "en");
+            "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), anyString(), anyString(), anyString());
@@ -1238,7 +1440,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
             "TestCredential", localVcResponse, issuerDTO, credentialsSupportedResponse,
-            "https://example.com/share", "", "en");
+            "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), anyString(), anyString(), anyString());
@@ -1285,7 +1487,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
             "TestCredential", localVcResponse, issuerDTO, credentialsSupportedResponse,
-            "https://example.com/share", "", "en");
+            "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), anyString(), anyString(), anyString());
@@ -1311,7 +1513,7 @@ class CredentialPDFGeneratorServiceTest {
 
         assertThrows(Exception.class, () -> credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vc, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en"));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true)));
 
         verify(injiVcRenderer).generateCredentialDisplayContent(any(), any(), anyString(), any());
     }
@@ -1336,7 +1538,7 @@ class CredentialPDFGeneratorServiceTest {
 
         assertThrows(Exception.class, () -> credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vc, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "", "en"));
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true)));
     }
 
     @Test
@@ -1369,7 +1571,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "", "", "en");
+                    "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             verify(pixelPass, never()).generateQRData(anyString(), anyString());
@@ -1406,7 +1608,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "", "", "en");
+                    "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             // Should fallback to VC data QR generation since identityQRCode is null/empty/missing
@@ -1458,7 +1660,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "", "", "en");
+                    "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             // Should fallback to VC data QR generation since claim169 is not a Map
@@ -1496,7 +1698,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "", "", "en");
+                    "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             verify(pixelPass).generateQRData(anyString(), anyString());
@@ -1533,7 +1735,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "", "", "en");
+                    "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             verify(pixelPass, never()).generateQRData(anyString(), anyString());
@@ -1582,7 +1784,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "", "", "en");
+                    "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             verify(pixelPass, never()).generateQRData(anyString(), anyString());
@@ -1621,7 +1823,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "", "", "en");
+                    "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             verify(pixelPass, never()).generateQRData(anyString(), anyString());
@@ -1660,7 +1862,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "", "", "en");
+                    "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             verify(pixelPass).generateQRData(anyString(), anyString());
@@ -1696,7 +1898,7 @@ class CredentialPDFGeneratorServiceTest {
 
             ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                     "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                    "", "", "en");
+                    "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
             assertNotNull(result);
             verify(pixelPass).generateQRData(anyString(), anyString());
@@ -1729,7 +1931,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "", "", "en");
+                "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(pixelPass, never()).generateQRData(anyString(), anyString());
@@ -1762,7 +1964,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "", "", "en");
+                "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(pixelPass, never()).generateQRData(anyString(), anyString());
@@ -1796,7 +1998,8 @@ class CredentialPDFGeneratorServiceTest {
                 issuerDTO,
                 "",
                 "-1",
-                "en"
+                "en",
+                PdfCredentialStatus.of(List.of(), false, true)
         );
 
         assertNotNull(data);
@@ -1830,7 +2033,8 @@ class CredentialPDFGeneratorServiceTest {
                 issuerDTO,
                 "",
                 "-1",
-                "es"
+                "es",
+                PdfCredentialStatus.of(List.of(), false, true)
         );
 
         assertNotNull(data);
@@ -1856,7 +2060,8 @@ class CredentialPDFGeneratorServiceTest {
                 issuerDTO,
                 "",
                 "-1",
-                "en"
+                "en",
+                PdfCredentialStatus.of(List.of(), false, true)
         );
         assertNotNull(dataNull);
         assertNull(dataNull.get("titleName"));
@@ -1872,7 +2077,8 @@ class CredentialPDFGeneratorServiceTest {
                 issuerDTO,
                 "",
                 "-1",
-                "en"
+                "en",
+                PdfCredentialStatus.of(List.of(), false, true)
         );
         assertNotNull(dataEmpty);
         assertNull(dataEmpty.get("titleName"));
@@ -1895,13 +2101,15 @@ class CredentialPDFGeneratorServiceTest {
                 IssuerDTO.class,
                 String.class,
                 String.class,
-                String.class);
+                String.class,
+                PdfCredentialStatus.class);
         method.setAccessible(true);
         return (Map<String, Object>) method.invoke(
                 credentialPDFGeneratorService,
                 displayProperties, credentialsSupportedResponse,
                 vcCredentialResponse, issuerDTO,
-                dataShareUrl, credentialValidity, locale);
+                dataShareUrl, credentialValidity, locale,
+                PdfCredentialStatus.of(List.of(), false, true));
     }
 
     @Test
@@ -1993,11 +2201,11 @@ class CredentialPDFGeneratorServiceTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> rowProperties = (Map<String, Object>) data.get("rowProperties");
 
-        // selectedFaceKey = null → isFaceKey = false for ALL keys → all must appear in rowProperties
+        // selectedFaceKey = null ? isFaceKey = false for ALL keys ? all must appear in rowProperties
         assertTrue(rowProperties.containsKey("name"),
-                "Expected 'name' in rowProperties because selectedFaceKey=null → isFaceKey=false");
+                "Expected 'name' in rowProperties because selectedFaceKey=null ? isFaceKey=false");
         assertTrue(rowProperties.containsKey("dateOfBirth"),
-                "Expected 'dateOfBirth' in rowProperties because selectedFaceKey=null → isFaceKey=false");
+                "Expected 'dateOfBirth' in rowProperties because selectedFaceKey=null ? isFaceKey=false");
         // face value in data must be null (no face key found)
         assertNull(data.get("face"),
                 "Expected data['face'] to be null when no face key exists in credential");
@@ -2043,7 +2251,7 @@ class CredentialPDFGeneratorServiceTest {
 
                 ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                         "TestCredential", sdJwtVcResponse, issuerDTO, credentialsSupportedResponse,
-                        "https://example.com/share", "2025-12-31", "en");
+                        "https://example.com/share", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false, true));
 
                 assertNotNull(result);
                 mockedUtilities.verify(() -> Utilities.maskValue(anyString()), never());
@@ -2078,7 +2286,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "https://example.com/share", "2025-12-31", "en");
+                "https://example.com/share", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
     }
@@ -2103,7 +2311,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "", "2025-12-31", "en");
+                "", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
     }
@@ -2129,7 +2337,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "TestCredential", vcCredentialResponse, issuerDTO, credentialsSupportedResponse,
-                "", "2025-12-31", "en");
+                "", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
     }
@@ -2143,8 +2351,8 @@ class CredentialPDFGeneratorServiceTest {
             pixelPass,
             credentialFormatHandlerFactory,
             injiVcRenderer,
-            svgFixerUtil
-        );
+            svgFixerUtil,
+            credentialStatusDisplayConfig, mdocDisplayModelBuilder);
         Method formatValueMethod = CredentialPDFGeneratorService.class.getDeclaredMethod("formatValue", Object.class, String.class);
         formatValueMethod.setAccessible(true);
 
@@ -2164,8 +2372,8 @@ class CredentialPDFGeneratorServiceTest {
             pixelPass,
             credentialFormatHandlerFactory,
             injiVcRenderer,
-            svgFixerUtil
-        );
+            svgFixerUtil,
+            credentialStatusDisplayConfig, mdocDisplayModelBuilder);
         Method formatValueMethod = CredentialPDFGeneratorService.class.getDeclaredMethod("formatValue", Object.class, String.class);
         formatValueMethod.setAccessible(true);
 
@@ -2189,8 +2397,8 @@ class CredentialPDFGeneratorServiceTest {
             pixelPass,
             credentialFormatHandlerFactory,
             injiVcRenderer,
-            svgFixerUtil
-        );
+            svgFixerUtil,
+            credentialStatusDisplayConfig, mdocDisplayModelBuilder);
         Method formatValueMethod = CredentialPDFGeneratorService.class.getDeclaredMethod("formatValue", Object.class, String.class);
         formatValueMethod.setAccessible(true);
 
@@ -2213,8 +2421,8 @@ class CredentialPDFGeneratorServiceTest {
             pixelPass,
             credentialFormatHandlerFactory,
             injiVcRenderer,
-            svgFixerUtil
-        );
+            svgFixerUtil,
+            credentialStatusDisplayConfig, mdocDisplayModelBuilder);
         Method formatValueMethod = CredentialPDFGeneratorService.class.getDeclaredMethod("formatValue", Object.class, String.class);
         formatValueMethod.setAccessible(true);
 
@@ -2251,7 +2459,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "credentialConfigId", localVcResponse, issuerDTO,
-                credentialsSupportedResponse, "http://datashare.url", "2025-12-31", "en");
+                credentialsSupportedResponse, "http://datashare.url", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), any(), anyString(), any());
@@ -2287,7 +2495,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "credentialConfigId", localVcResponse, issuerDTO,
-                credentialsSupportedResponse, "http://datashare.url", "2025-12-31", "en");
+                credentialsSupportedResponse, "http://datashare.url", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), any(), anyString(), any());
@@ -2321,7 +2529,7 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "credentialConfigId", localVcResponse, issuerDTO,
-                credentialsSupportedResponse, "http://datashare.url", "2025-12-31", "en");
+                credentialsSupportedResponse, "http://datashare.url", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), any(), anyString(), any());
@@ -2355,9 +2563,144 @@ class CredentialPDFGeneratorServiceTest {
 
         ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
                 "credentialConfigId", localVcResponse, issuerDTO,
-                credentialsSupportedResponse, "http://datashare.url", "2025-12-31", "en");
+                credentialsSupportedResponse, "http://datashare.url", "2025-12-31", "en", PdfCredentialStatus.of(List.of(), false, true));
 
         assertNotNull(result);
         verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), any(), anyString(), any());
+    }
+
+    @Test
+    void testMdocWithMappedTemplateUsesInjiVcRenderer() throws Exception {
+        String encodedMdoc = "encoded-mdoc-cbor";
+        String templateUrl = "https://inji.github.io/inji-config/mdoc/org.iso.18013.5.1.mDL.svg";
+        VCCredentialResponse mdocResponse = VCCredentialResponse.builder()
+                .format("mso_mdoc")
+                .credential(encodedMdoc)
+                .build();
+
+        when(mdocDisplayModelBuilder.resolveTemplateUrlForCredential(encodedMdoc))
+                .thenReturn(Optional.of(templateUrl));
+        when(mdocDisplayModelBuilder.buildDisplayModel(encodedMdoc, templateUrl))
+                .thenReturn(Map.of(
+                        "claims", Map.of(),
+                        "portraits", Map.of(),
+                        "signatures", Map.of(),
+                        "renderMethod", List.of(Map.of("template", Map.of("id", templateUrl)))
+                ));
+        when(objectMapper.writeValueAsString(any())).thenReturn("{\"claims\":{}}");
+        when(injiVcRenderer.generateCredentialDisplayContent(any(), any(), anyString(), any()))
+                .thenReturn(List.of("<svg></svg>"));
+        when(svgFixerUtil.addMissingOffsetToStopElements(anyString())).thenAnswer(inv -> inv.getArgument(0));
+        when(injiVcRenderer.convertSvgToPdf(anyList())).thenReturn("AQID");
+
+        ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
+                "mdl", mdocResponse, issuerDTO, credentialsSupportedResponse,
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
+
+        assertNotNull(result);
+        verify(injiVcRenderer).generateCredentialDisplayContent(any(), any(), anyString(), any());
+        verify(injiVcRenderer).convertSvgToPdf(anyList());
+        verify(utilities, never()).getCredentialSupportedTemplateString(anyString(), anyString());
+    }
+
+    @Test
+    void should_skipOnlineSharingQrAndStillGenerateSvgPdf_when_presentationRequestCannotBeBuiltForMdoc() throws Exception {
+        String encodedMdoc = "encoded-mdoc-cbor";
+        String templateUrl = "https://inji.github.io/inji-config/mdoc/org.iso.18013.5.1.mDL.svg";
+        VCCredentialResponse mdocResponse = VCCredentialResponse.builder()
+                .format("mso_mdoc")
+                .credential(encodedMdoc)
+                .build();
+        issuerDTO.setQr_code_type(QRCodeType.OnlineSharing);
+
+        when(mdocDisplayModelBuilder.resolveTemplateUrlForCredential(encodedMdoc))
+                .thenReturn(Optional.of(templateUrl));
+        when(mdocDisplayModelBuilder.buildDisplayModel(encodedMdoc, templateUrl))
+                .thenReturn(Map.of(
+                        "claims", Map.of(),
+                        "portraits", Map.of(),
+                        "signatures", Map.of(),
+                        "renderMethod", List.of(Map.of("template", Map.of("id", templateUrl)))
+                ));
+        when(objectMapper.writeValueAsString(any())).thenReturn("{\"claims\":{}}");
+        when(presentationService.constructPresentationDefinition(any()))
+                .thenThrow(new VPNotCreatedException(ErrorConstants.INVALID_REQUEST.getErrorMessage()));
+        when(injiVcRenderer.generateCredentialDisplayContent(any(), any(), anyString(), any()))
+                .thenReturn(List.of("<svg></svg>"));
+        when(svgFixerUtil.addMissingOffsetToStopElements(anyString())).thenAnswer(inv -> inv.getArgument(0));
+        when(injiVcRenderer.convertSvgToPdf(anyList())).thenReturn("AQID");
+
+        ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
+                "mdl", mdocResponse, issuerDTO, credentialsSupportedResponse,
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
+
+        assertNotNull(result);
+        verify(injiVcRenderer).generateCredentialDisplayContent(any(), any(), eq("{\"claims\":{}}"), eq(""));
+        verify(injiVcRenderer).convertSvgToPdf(anyList());
+    }
+
+    @Test
+    void should_passOriginalCredentialQr_when_mdocSvgUsesEmbeddedVc() throws Exception {
+        String encodedMdoc = "encoded-mdoc-cbor";
+        String templateUrl = "https://inji.github.io/inji-config/mdoc/org.iso.18013.5.1.mDL.svg";
+        String embeddedQrPayload = "mdoc-embedded-qr-payload";
+        VCCredentialResponse mdocResponse = VCCredentialResponse.builder()
+                .format("mso_mdoc")
+                .credential(encodedMdoc)
+                .build();
+        issuerDTO.setQr_code_type(QRCodeType.EmbeddedVC);
+
+        when(mdocDisplayModelBuilder.resolveTemplateUrlForCredential(encodedMdoc))
+                .thenReturn(Optional.of(templateUrl));
+        when(mdocDisplayModelBuilder.buildDisplayModel(encodedMdoc, templateUrl))
+                .thenReturn(Map.of(
+                        "claims", Map.of(),
+                        "portraits", Map.of(),
+                        "signatures", Map.of(),
+                        "renderMethod", List.of(Map.of("template", Map.of("id", templateUrl)))
+                ));
+        when(objectMapper.writeValueAsString(any()))
+                .thenReturn("{\"claims\":{}}", "\"encoded-mdoc-cbor\"");
+        when(pixelPass.generateQRData(eq("\"encoded-mdoc-cbor\""), eq(""))).thenReturn(embeddedQrPayload);
+        when(injiVcRenderer.generateCredentialDisplayContent(any(), any(), anyString(), any()))
+                .thenReturn(List.of("<svg></svg>"));
+        when(svgFixerUtil.addMissingOffsetToStopElements(anyString())).thenAnswer(inv -> inv.getArgument(0));
+        when(injiVcRenderer.convertSvgToPdf(anyList())).thenReturn("AQID");
+
+        ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
+                "mdl", mdocResponse, issuerDTO, credentialsSupportedResponse,
+                "", "", "en", PdfCredentialStatus.of(List.of(), false, true));
+
+        assertNotNull(result);
+        verify(pixelPass).generateQRData(eq("\"encoded-mdoc-cbor\""), eq(""));
+        verify(injiVcRenderer).generateCredentialDisplayContent(any(), any(), anyString(), eq(embeddedQrPayload));
+    }
+
+    @Test
+    void testMdocWithUnknownDocTypeFallsBackToHtmlTemplate() throws Exception {
+        String encodedMdoc = "encoded-unknown-mdoc";
+        VCCredentialResponse mdocResponse = VCCredentialResponse.builder()
+                .format("mso_mdoc")
+                .credential(encodedMdoc)
+                .build();
+
+        when(mdocDisplayModelBuilder.resolveTemplateUrlForCredential(encodedMdoc))
+                .thenReturn(Optional.empty());
+        when(credentialFormatHandlerFactory.getHandler("mso_mdoc")).thenReturn(credentialFormatHandler);
+        when(credentialFormatHandler.extractCredentialClaims(any())).thenReturn(Map.of("family_name", "Doe"));
+        when(credentialFormatHandler.loadDisplayPropertiesFromWellknown(any(), any(), anyString()))
+                .thenReturn(new LinkedHashMap<>());
+        when(utilities.getCredentialSupportedTemplateString(anyString(), anyString()))
+                .thenReturn("<html><body>fallback</body></html>");
+        when(objectMapper.writeValueAsString(any())).thenReturn("{}");
+        when(presentationService.constructPresentationDefinition(any())).thenReturn(new PresentationDefinitionDTO());
+
+        ByteArrayInputStream result = credentialPDFGeneratorService.generatePdfForVerifiableCredential(
+                "mdl", mdocResponse, issuerDTO, credentialsSupportedResponse,
+                "https://example.com/share", "", "en", PdfCredentialStatus.of(List.of(), false, true));
+
+        assertNotNull(result);
+        verify(injiVcRenderer, never()).generateCredentialDisplayContent(any(), any(), anyString(), any());
+        verify(utilities).getCredentialSupportedTemplateString(anyString(), anyString());
     }
 }

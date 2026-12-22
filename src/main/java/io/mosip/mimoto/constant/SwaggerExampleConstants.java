@@ -28,7 +28,9 @@ public class SwaggerExampleConstants {
                     "web.redirect.url": "https://injiweb.collab.mosip.net/authorize",
                     "aboutInjiUrl": "https://docs.mosip.io/inji/inji-mobile-wallet/overview",
                     "qr.data.size.limit": "10000",
-                    "faceSdkModelUrl": "https://api.collab.mosip.net/inji"
+                    "faceSdkModelUrl": "https://api.collab.mosip.net/inji",
+                    "mdocTemplateBaseUrl": "https://inji.github.io/inji-config/mdoc/",
+                    "mdocTemplates": "{\\\"org.iso.18013.5.1.mDL\\\":\\\"org.iso.18013.5.1.mDL.svg\\\",\\\"org.iso.23220.photoID.1\\\":\\\"org.iso.23220.photoID.1.svg\\\",\\\"org.iso.23220.photoid.1\\\":\\\"org.iso.23220.photoID.1.svg\\\",\\\"eu.europa.ec.eudi.hiid.1\\\":\\\"eu.europa.ec.eudi.hiid.1.svg\\\",\\\"org.iso.7367.1.mVRC\\\":\\\"org.iso.7367.1.mVRC.svg\\\",\\\"eu.europa.ec.eudi.pid.1\\\":\\\"org.iso.23220.photoID.1.svg\\\"}"
                 },
                 "errors": []
             }

@@ -46,6 +46,14 @@
 					name="io.inji.testrig.apirig.mimoto.testscripts.PostWithPathParamsHeadersAndCookieForAutoGenId" />
 		</classes>
 	</test>
+	<test name="ParOAuthDetailsRequest">
+		<parameter name="ymlFile"
+				   value="mimoto/ParOAuthDetailsRequest/ParOAuthDetailsRequest.yml" />
+		<classes>
+			<class
+					name="io.inji.testrig.apirig.mimoto.testscripts.SimplePostForAutoGenId" />
+		</classes>
+	</test>
 	<test name="OAuthDetailsRequest">
 		<parameter name="ymlFile"
 				   value="mimoto/OAuthDetailsRequest/OAuthDetailsRequest.yml" />
@@ -160,6 +168,13 @@
 			<class name="io.inji.testrig.apirig.mimoto.testscripts.SimplePost" />
 		</classes>
 	</test>
+	<test name="MimotoSendOTP">
+		<parameter name="ymlFile"
+				   value="mimoto/SendOTP/MimotoSendOTP.yml" />
+		<classes>
+			<class name="io.inji.testrig.apirig.mimoto.testscripts.SimplePost" />
+		</classes>
+	</test>
 	<test name="AidGetIndividualId">
 		<parameter name="ymlFile"
 				   value="mimoto/AidGetIndividualId/AidGetIndividualId.yml" />
@@ -207,7 +222,6 @@
 					name="io.inji.testrig.apirig.mimoto.testscripts.GetWithParam" />
 		</classes>
 	</test>
-
 	<test name="GoogleLoginToken">
 		<parameter name="ymlFile"
 				   value="mimoto/LoginFlow/Authorization/GoogleLoginToken/GoogleLoginToken.yml" />
@@ -280,6 +294,16 @@
 		<parameter name="headers" value="Accept-Language" />
 		<parameter name="ymlFile"
 			value="mimoto/LoginFlow/Presentations/RejectPresentation/RejectPresentation.yml" />
+		<parameter name="pathParams" value="walletId,presentationId" />
+		<classes>
+			<class
+				name="io.inji.testrig.apirig.mimoto.testscripts.PatchWithPathParamsBodyAndCookie" />
+		</classes>
+	</test>
+	<test name="SubmitPresentation">
+		<parameter name="headers" value="Accept-Language" />
+		<parameter name="ymlFile"
+			value="mimoto/LoginFlow/Presentations/SubmitPresentation/SubmitPresentation.yml" />
 		<parameter name="pathParams" value="walletId,presentationId" />
 		<classes>
 			<class
@@ -382,6 +406,108 @@
 		<parameter name="headers" value="Accept-Language,state" />
 		<parameter name="ymlFile"
 				   value="mimoto/LoginFlow/DownloadStayProtectedIssuerCredentialWithGoogleLogin/DownloadIssuerCredential/DownloadIssuerCredential.yml" />
+		<classes>
+			<class
+					name="io.inji.testrig.apirig.mimoto.testscripts.PostWithPathParamsHeadersAndCookieForAutoGenId" />
+		</classes>
+	</test>
+	<test name="IssuersAuthorizeMockMdlCredentialGoogleLogin">
+		<parameter name="ymlFile"
+				   value="mimoto/LoginFlow/DownloadMockMdlCredential/IssuersAuthorize/IssuersAuthorize.yml" />
+		<parameter name="pathParams" value="issuerId" />
+		<parameter name="headers" value="" />
+		<parameter name="idKeyName" value="state,authorizationUrl" />
+		<classes>
+			<class
+					name="io.inji.testrig.apirig.mimoto.testscripts.PostWithPathParamsHeadersAndCookieForAutoGenId" />
+		</classes>
+	</test>
+	<test name="OAuthDetailsMockMdlCredentialGoogleLogin">
+		<parameter name="ymlFile"
+				   value="mimoto/LoginFlow/DownloadMockMdlCredential/OAuthDetailsRequest/OAuthDetailsRequest.yml" />
+		<parameter name="idKeyName" value="transactionId,encodedResp" />
+		<parameter name="prerequisite" value="Yes" />
+		<classes>
+			<class
+					name="io.inji.testrig.apirig.mimoto.testscripts.SimplePostForAutoGenId" />
+		</classes>
+	</test>
+	<test name="AuthenticateMockMdlCredentialGoogleLogin">
+		<parameter name="ymlFile"
+				   value="mimoto/LoginFlow/DownloadMockMdlCredential/AuthenticateUser/AuthenticateUser.yml" />
+		<parameter name="prerequisite" value="Yes" />
+		<classes>
+			<class
+					name="io.inji.testrig.apirig.mimoto.testscripts.PostWithAutogenIdWithOtpGenerate" />
+		</classes>
+	</test>
+	<test name="AuthorizationCodeMockMdlCredentialGoogleLogin">
+		<parameter name="ymlFile"
+				   value="mimoto/LoginFlow/DownloadMockMdlCredential/AuthorizationCode/AuthorizationCode.yml" />
+		<parameter name="idKeyName" value="code" />
+		<parameter name="prerequisite" value="Yes" />
+		<classes>
+			<class
+					name="io.inji.testrig.apirig.mimoto.testscripts.SimplePostForAutoGenId" />
+		</classes>
+	</test>
+	<test name="DownloadMockMdlCredentialGoogleLogin">
+		<parameter name="pathParams" value="walletId" />
+		<parameter name="headers" value="Accept-Language,state" />
+		<parameter name="idKeyName" value="credentialId" />
+		<parameter name="ymlFile"
+				   value="mimoto/LoginFlow/DownloadMockMdlCredential/DownloadIssuerCredential/DownloadIssuerCredential.yml" />
+		<classes>
+			<class
+					name="io.inji.testrig.apirig.mimoto.testscripts.PostWithPathParamsHeadersAndCookieForAutoGenId" />
+		</classes>
+	</test>
+	<test name="IssuersAuthorizeMockSdJwtCredentialGoogleLogin">
+		<parameter name="ymlFile"
+				   value="mimoto/LoginFlow/DownloadMockSdJwtCredential/IssuersAuthorize/IssuersAuthorize.yml" />
+		<parameter name="pathParams" value="issuerId" />
+		<parameter name="headers" value="" />
+		<parameter name="idKeyName" value="state,authorizationUrl" />
+		<classes>
+			<class
+					name="io.inji.testrig.apirig.mimoto.testscripts.PostWithPathParamsHeadersAndCookieForAutoGenId" />
+		</classes>
+	</test>
+	<test name="OAuthDetailsMockSdJwtCredentialGoogleLogin">
+		<parameter name="ymlFile"
+				   value="mimoto/LoginFlow/DownloadMockSdJwtCredential/OAuthDetailsRequest/OAuthDetailsRequest.yml" />
+		<parameter name="idKeyName" value="transactionId,encodedResp" />
+		<parameter name="prerequisite" value="Yes" />
+		<classes>
+			<class
+					name="io.inji.testrig.apirig.mimoto.testscripts.SimplePostForAutoGenId" />
+		</classes>
+	</test>
+	<test name="AuthenticateMockSdJwtCredentialGoogleLogin">
+		<parameter name="ymlFile"
+				   value="mimoto/LoginFlow/DownloadMockSdJwtCredential/AuthenticateUser/AuthenticateUser.yml" />
+		<parameter name="prerequisite" value="Yes" />
+		<classes>
+			<class
+					name="io.inji.testrig.apirig.mimoto.testscripts.PostWithAutogenIdWithOtpGenerate" />
+		</classes>
+	</test>
+	<test name="AuthorizationCodeMockSdJwtCredentialGoogleLogin">
+		<parameter name="ymlFile"
+				   value="mimoto/LoginFlow/DownloadMockSdJwtCredential/AuthorizationCode/AuthorizationCode.yml" />
+		<parameter name="idKeyName" value="code" />
+		<parameter name="prerequisite" value="Yes" />
+		<classes>
+			<class
+					name="io.inji.testrig.apirig.mimoto.testscripts.SimplePostForAutoGenId" />
+		</classes>
+	</test>
+	<test name="DownloadMockSdJwtCredentialGoogleLogin">
+		<parameter name="pathParams" value="walletId" />
+		<parameter name="headers" value="Accept-Language,state" />
+		<parameter name="idKeyName" value="credentialId" />
+		<parameter name="ymlFile"
+				   value="mimoto/LoginFlow/DownloadMockSdJwtCredential/DownloadIssuerCredential/DownloadIssuerCredential.yml" />
 		<classes>
 			<class
 					name="io.inji.testrig.apirig.mimoto.testscripts.PostWithPathParamsHeadersAndCookieForAutoGenId" />

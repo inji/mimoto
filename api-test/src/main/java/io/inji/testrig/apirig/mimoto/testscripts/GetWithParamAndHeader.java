@@ -129,12 +129,19 @@ public class GetWithParamAndHeader extends MimotoUtil implements ITest {
 
 			String contentType = response.getHeader("Content-Type");
 			if (contentType != null && contentType.contains("application/pdf")) {
+				if (expectsErrorResponse(outputJson)) {
+					throw new AdminTestException("Expected an error response but received a PDF");
+				}
 				pdf = response.asByteArray();
 
 				PDDocument pdfReader = null;
 
 				try {
+					pdfAsText = null;
 					pdfReader = Loader.loadPDF(pdf);
+					if (pdfReader.getNumberOfPages() == 0) {
+						throw new IOException("PDF has no pages");
+					}
 					PDFTextStripper stripper = new PDFTextStripper();
 					stripper.setStartPage(1);
 					stripper.setEndPage(1);
@@ -169,6 +176,15 @@ public class GetWithParamAndHeader extends MimotoUtil implements ITest {
 					throw new AdminTestException("Failed at output validation");
 			}
 
+		}
+	}
+
+	private boolean expectsErrorResponse(String outputJson) throws AdminTestException {
+		try {
+			JSONObject expected = new JSONObject(outputJson);
+			return expected.has("errorCode") || OutputValidationUtil.doesResponseHasErrors(outputJson);
+		} catch (Exception exception) {
+			throw new AdminTestException("Unable to classify the expected response: " + exception.getMessage());
 		}
 	}
 

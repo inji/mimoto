@@ -10,6 +10,7 @@ import javax.ws.rs.core.MediaType;
 
 import org.apache.log4j.Level;
 import org.apache.log4j.Logger;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.testng.ITest;
 import org.testng.ITestContext;
@@ -86,17 +87,23 @@ public class AddIdentity extends MimotoUtil implements ITest {
 	@Test(dataProvider = "testcaselist")
 	public void test(TestCaseDTO testCaseDTO) throws AuthenticationTestException, AdminTestException, SecurityXSSException {
 		testCaseName = testCaseDTO.getTestCaseName();
+		boolean isMockIdentity = testCaseName.contains("AddIdentity_MockSdJwt");
 		if (HealthChecker.signalTerminateExecution) {
 			throw new SkipException(
 					GlobalConstants.TARGET_ENV_HEALTH_CHECK_FAILED + HealthChecker.healthCheckFailureMapS);
 		}
-		testCaseDTO.setInputTemplate(AdminTestUtil.modifySchemaGenerateHbs(testCaseDTO.isRegenerateHbs()));
-		String uin = JsonPrecondtion
-				.getValueFromJson(
-						RestClient.getRequestWithCookie(ApplnURI + "/v1/idgenerator/uin", MediaType.APPLICATION_JSON,
-								MediaType.APPLICATION_JSON, COOKIENAME,
-								new KernelAuthentication().getTokenByRole(testCaseDTO.getRole())).asString(),
-						"response.uin");
+		if (!isMockIdentity) {
+			testCaseDTO.setInputTemplate(AdminTestUtil.modifySchemaGenerateHbs(testCaseDTO.isRegenerateHbs()));
+		}
+		String uin = "";
+		if (!isMockIdentity) {
+			uin = JsonPrecondtion
+					.getValueFromJson(
+							RestClient.getRequestWithCookie(ApplnURI + "/v1/idgenerator/uin",
+									MediaType.APPLICATION_JSON, MediaType.APPLICATION_JSON, COOKIENAME,
+									new KernelAuthentication().getTokenByRole(testCaseDTO.getRole())).asString(),
+							"response.uin");
+		}
 
 		testCaseDTO = MimotoUtil.isTestCaseValidForTheExecution(testCaseDTO);
 		testCaseDTO = MimotoUtil.changeContextURLByFlag(testCaseDTO);
@@ -105,17 +112,21 @@ public class AddIdentity extends MimotoUtil implements ITest {
 		Calendar cal = Calendar.getInstance();
 		String timestampValue = dateFormatter.format(cal.getTime());
 		String genRid = "27847" + generateRandomNumberString(10) + timestampValue;
+		String mockIndividualId = isMockIdentity ? String.valueOf(System.currentTimeMillis()) : "";
 
 		String jsonInput = testCaseDTO.getInput();
 
-		String inputJson = getJsonFromTemplate(jsonInput, testCaseDTO.getInputTemplate(), false);
+		String inputJson = isMockIdentity
+				? getJsonFromTemplate(jsonInput, testCaseDTO.getInputTemplate())
+				: getJsonFromTemplate(jsonInput, testCaseDTO.getInputTemplate(), false);
 
 		inputJson = inputJson.replace("$UIN$", uin);
 		inputJson = inputJson.replace("$RID$", genRid);
-		String phoneNumber = "";
+		inputJson = inputJson.replace("$MOCKINDIVIDUALID$", mockIndividualId);
+		String phoneNumber = isMockIdentity ? "9" + generateRandomNumberString(9) : "";
 		String email = testCaseName + "_" + BaseTestCase.runContext +"@mosip.net";
 		if (inputJson.contains("$PHONENUMBERFORIDENTITY$")) {
-			if (!phoneSchemaRegex.isEmpty())
+			if (!isMockIdentity && !phoneSchemaRegex.isEmpty())
 				try {
 					phoneNumber = genStringAsperRegex(phoneSchemaRegex);
 				} catch (Exception e) {
@@ -130,7 +141,16 @@ public class AddIdentity extends MimotoUtil implements ITest {
 			JSONObject requestJson = new JSONObject(inputJson);
 			JSONObject identityRequest = requestJson.optJSONObject("request");
 			JSONObject identity = identityRequest != null ? identityRequest.optJSONObject("identity") : null;
-			String requestEmail = identity != null ? identity.optString("email", "") : "";
+			Object emailField = identity != null ? identity.opt("email") : null;
+			String requestEmail = "";
+			if (emailField instanceof String) {
+				requestEmail = (String) emailField;
+			} else if (emailField instanceof JSONArray) {
+				JSONObject entry = ((JSONArray) emailField).optJSONObject(0);
+				if (entry != null) {
+					requestEmail = entry.optString("value", "");
+				}
+			}
 			if (!requestEmail.isBlank()) {
 				email = requestEmail;
 			}
@@ -139,7 +159,11 @@ public class AddIdentity extends MimotoUtil implements ITest {
 					+ e.getMessage());
 		}
 
-		response = postWithBodyAndCookie(ApplnURI + testCaseDTO.getEndPoint(), inputJson, COOKIENAME,
+		String baseUrl = isMockIdentity ? MimotoConfigManager.getMockIdentitySystemBaseURL() : ApplnURI;
+		if (isMockIdentity && (baseUrl == null || baseUrl.isBlank())) {
+			throw new AdminTestException("Mock identity system base URL is not configured");
+		}
+		response = postWithBodyAndCookie(baseUrl + testCaseDTO.getEndPoint(), inputJson, COOKIENAME,
 				testCaseDTO.getRole(), testCaseDTO.getTestCaseName());
 
 		Map<String, List<OutputValidationDto>> ouputValid = OutputValidationUtil.doJsonOutputValidation(
@@ -150,8 +174,12 @@ public class AddIdentity extends MimotoUtil implements ITest {
 		if (!OutputValidationUtil.publishOutputResult(ouputValid))
 			throw new AdminTestException("Failed at output validation");
 		if (testCaseDTO.getTestCaseName().contains("_Pos")) {
-			writeAutoGeneratedId(testCaseDTO.getTestCaseName(), "UIN", uin);
-			writeAutoGeneratedId(testCaseDTO.getTestCaseName(), "RID", genRid);
+			if (isMockIdentity) {
+				writeAutoGeneratedId(testCaseDTO.getTestCaseName(), "INDIVIDUALID", mockIndividualId);
+			} else {
+				writeAutoGeneratedId(testCaseDTO.getTestCaseName(), "UIN", uin);
+				writeAutoGeneratedId(testCaseDTO.getTestCaseName(), "RID", genRid);
+			}
 			writeAutoGeneratedId(testCaseDTO.getTestCaseName(), "EMAIL", email);
 			writeAutoGeneratedId(testCaseDTO.getTestCaseName(), "PHONE", phoneNumber);
 		}

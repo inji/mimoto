@@ -6,9 +6,11 @@ import io.mosip.mimoto.dto.IssuerDTO;
 import io.mosip.mimoto.dto.dpop.DPoPSession;
 import io.mosip.mimoto.dto.idp.TokenResponseDTO;
 import io.mosip.mimoto.dto.mimoto.*;
+import io.mosip.mimoto.exception.CredentialStatusException;
 import io.mosip.mimoto.exception.DPoPChallengeException;
 import io.mosip.mimoto.exception.InvalidRequestException;
 import io.mosip.mimoto.exception.VCVerificationException;
+import io.mosip.mimoto.model.CredentialStatusCheck;
 import io.mosip.mimoto.model.QRCodeType;
 import io.mosip.mimoto.model.VerifiableCredential;
 import io.mosip.mimoto.service.impl.CredentialServiceImpl;
@@ -49,7 +51,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static io.mosip.mimoto.exception.ErrorConstants.CREDENTIAL_STATUS_UNAVAILABLE;
 import static io.mosip.mimoto.exception.ErrorConstants.SIGNATURE_VERIFICATION_EXCEPTION;
+import org.mockito.ArgumentCaptor;
 import static io.mosip.mimoto.util.TestUtilities.*;
 import static org.junit.Assert.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -144,10 +148,66 @@ public class CredentialServiceTest {
         when(vcDownloadHandler.downloadCredential(any(IssuerDTO.class), any(String.class),
                 any(CredentialIssuerWellKnownResponse.class), any(TokenResponseDTO.class),
                 any(), any(), eq(false), any())).thenReturn(getVCCredentialResponseDTO("CredentialType1"));
-        when(credentialVerifierService.verify(any(VCCredentialResponse.class))).thenReturn(false);
+        when(credentialVerifierService.verify(any(VCCredentialResponse.class)))
+                .thenThrow(new VCVerificationException(
+                        SIGNATURE_VERIFICATION_EXCEPTION.getErrorCode(),
+                        SIGNATURE_VERIFICATION_EXCEPTION.getErrorMessage()));
         VCVerificationException actualException = assertThrows(VCVerificationException.class, this::downloadPdf);
 
         assertEquals("signature_verification_failed --> Error while doing signature verification", actualException.getMessage());
+    }
+
+    @Test
+    public void should_generateGuestPdf_when_statusListUnavailableAndCredentialExpired() throws Exception {
+        when(vcDownloadHandlerFactory.getHandler(VCSpecificationVersion.DRAFT_13)).thenReturn(vcDownloadHandler);
+        when(vcDownloadHandler.downloadCredential(any(IssuerDTO.class), any(String.class),
+                any(CredentialIssuerWellKnownResponse.class), any(TokenResponseDTO.class),
+                any(), any(), eq(false), any())).thenReturn(getVCCredentialResponseDTO("CredentialType1"));
+        when(credentialVerifierService.verify(any(VCCredentialResponse.class)))
+                .thenThrow(new CredentialStatusException(CREDENTIAL_STATUS_UNAVAILABLE, true));
+        issuerDTO.setQr_code_type(QRCodeType.None);
+        ByteArrayInputStream expectedPDFByteArray = generatePdfFromHTML();
+        when(credentialUtilService.generatePdfForVerifiableCredential(
+                eq("CredentialType1"),
+                any(VCCredentialResponse.class),
+                eq(issuerDTO),
+                eq(wellKnownResponse.getCredentialConfigurationsSupported().get("CredentialType1")),
+                eq(""),
+                eq("once"),
+                eq("en"),
+                any(PdfCredentialStatus.class)
+        )).thenReturn(expectedPDFByteArray);
+
+        ByteArrayInputStream actualPDFByteArray = downloadPdf();
+
+        assertEquals(expectedPDFByteArray, actualPDFByteArray);
+        ArgumentCaptor<PdfCredentialStatus> pdfStatus = ArgumentCaptor.forClass(PdfCredentialStatus.class);
+        verify(credentialUtilService).generatePdfForVerifiableCredential(
+                eq("CredentialType1"),
+                any(VCCredentialResponse.class),
+                eq(issuerDTO),
+                eq(wellKnownResponse.getCredentialConfigurationsSupported().get("CredentialType1")),
+                eq(""),
+                eq("once"),
+                eq("en"),
+                pdfStatus.capture());
+        assertTrue(pdfStatus.getValue().getStatusChecks().isEmpty());
+        assertEquals(Boolean.TRUE, pdfStatus.getValue().getExpired());
+    }
+
+    @Test
+    public void should_failGuestPdf_when_verificationFailsWithExpiredErrorCode() throws Exception {
+        when(vcDownloadHandlerFactory.getHandler(VCSpecificationVersion.DRAFT_13)).thenReturn(vcDownloadHandler);
+        when(vcDownloadHandler.downloadCredential(any(IssuerDTO.class), any(String.class),
+                any(CredentialIssuerWellKnownResponse.class), any(TokenResponseDTO.class),
+                any(), any(), eq(false), any())).thenReturn(getVCCredentialResponseDTO("CredentialType1"));
+        when(credentialVerifierService.verify(any(VCCredentialResponse.class)))
+                .thenThrow(new VCVerificationException("err_vc_expired", "Credential has expired"));
+
+        VCVerificationException actualException = assertThrows(VCVerificationException.class, this::downloadPdf);
+
+        assertEquals("err_vc_expired", actualException.getErrorCode());
+        assertFalse(actualException instanceof CredentialStatusException);
     }
 
     @Test
@@ -156,7 +216,7 @@ public class CredentialServiceTest {
         when(vcDownloadHandler.downloadCredential(any(IssuerDTO.class), any(String.class),
                 any(CredentialIssuerWellKnownResponse.class), any(TokenResponseDTO.class),
                 any(), any(), eq(false), any())).thenReturn(getVCCredentialResponseDTO("CredentialType1"));
-        when(credentialVerifierService.verify(any(VCCredentialResponse.class))).thenReturn(true);
+        when(credentialVerifierService.verify(any(VCCredentialResponse.class))).thenReturn(acceptedCredential());
         issuerDTO.setQr_code_type(QRCodeType.None);
 
         ByteArrayInputStream expectedPDFByteArray = generatePdfFromHTML();
@@ -167,7 +227,8 @@ public class CredentialServiceTest {
                 eq(wellKnownResponse.getCredentialConfigurationsSupported().get("CredentialType1")),
                 eq(""),
                 eq("once"),
-                eq("en")
+                eq("en"),
+                any(PdfCredentialStatus.class)
         )).thenReturn(expectedPDFByteArray);
 
         ByteArrayInputStream actualPDFByteArray = downloadPdf();
@@ -185,7 +246,7 @@ public class CredentialServiceTest {
                 any(), any(), eq(false), any()))
                 .thenThrow(new DPoPChallengeException(HttpStatus.UNAUTHORIZED, challengeHeaders, "{}"))
                 .thenReturn(getVCCredentialResponseDTO("CredentialType1"));
-        when(credentialVerifierService.verify(any(VCCredentialResponse.class))).thenReturn(true);
+        when(credentialVerifierService.verify(any(VCCredentialResponse.class))).thenReturn(acceptedCredential());
         issuerDTO.setQr_code_type(QRCodeType.None);
         ByteArrayInputStream expectedPDFByteArray = generatePdfFromHTML();
         Mockito.when(credentialUtilService.generatePdfForVerifiableCredential(
@@ -195,7 +256,8 @@ public class CredentialServiceTest {
                 eq(wellKnownResponse.getCredentialConfigurationsSupported().get("CredentialType1")),
                 eq(""),
                 eq("once"),
-                eq("en")
+                eq("en"),
+                any(PdfCredentialStatus.class)
         )).thenReturn(expectedPDFByteArray);
         stubTokenExchange(expectedTokenResponse);
         when(dPoPSessionService.retryCredentialProof(any(), eq("oauth-state"), any(), eq("issuer-nonce"), any()))
@@ -232,7 +294,7 @@ public class CredentialServiceTest {
         when(vcDownloadHandler.downloadCredential(any(), eq(credentialConfigurationId), any(), any(), eq(walletId), eq(base64Key), eq(true), any()))
                 .thenThrow(new DPoPChallengeException(HttpStatus.UNAUTHORIZED, challengeHeaders, "{}"))
                 .thenReturn(getVCCredentialResponseDTO(credentialConfigurationId));
-        when(credentialVerifierService.verify(any(VCCredentialResponse.class))).thenReturn(true);
+        when(credentialVerifierService.verify(any(VCCredentialResponse.class))).thenReturn(acceptedCredential());
         when(objectMapper.writeValueAsString(any())).thenReturn("{\"credential\":\"data\"}");
         when(dataProtectionService.encryptCredential(any(), eq(base64Key))).thenReturn("encrypted-credential");
         when(walletCredentialsRepository.save(any(VerifiableCredential.class))).thenReturn(savedCredential);
@@ -298,7 +360,7 @@ public class CredentialServiceTest {
         when(vcDownloadHandlerFactory.getHandler(VCSpecificationVersion.DRAFT_13)).thenReturn(vcDownloadHandler);
         when(vcDownloadHandler.downloadCredential(any(), eq(credentialConfigurationId), any(), any(), eq(walletId), eq(base64Key), eq(true), any()))
                 .thenReturn(getVCCredentialResponseDTO(credentialConfigurationId));
-        when(credentialVerifierService.verify(any(VCCredentialResponse.class))).thenReturn(true);
+        when(credentialVerifierService.verify(any(VCCredentialResponse.class))).thenReturn(acceptedCredential());
         when(objectMapper.writeValueAsString(any())).thenReturn("{\"credential\":\"data\"}");
         when(dataProtectionService.encryptCredential(any(), eq(base64Key))).thenReturn("encrypted-credential");
         when(walletCredentialsRepository.save(any(VerifiableCredential.class))).thenReturn(savedCredential);
@@ -338,13 +400,44 @@ public class CredentialServiceTest {
         when(vcDownloadHandlerFactory.getHandler(VCSpecificationVersion.DRAFT_13)).thenReturn(vcDownloadHandler);
         when(vcDownloadHandler.downloadCredential(any(), any(), any(), any(), any(), any(), eq(true), any()))
                 .thenReturn(getVCCredentialResponseDTO(credentialConfigurationId));
-        when(credentialVerifierService.verify(any())).thenReturn(false);
+        when(credentialVerifierService.verify(any())).thenThrow(new VCVerificationException(
+                SIGNATURE_VERIFICATION_EXCEPTION.getErrorCode(), "Verification failed"));
 
         // Execute and verify exception
         VCVerificationException exception = assertThrows(VCVerificationException.class, () ->
                 downloadAndStore(tokenResponse, credentialConfigurationId, walletId, base64Key, localIssuerId, locale));
 
         assertEquals(SIGNATURE_VERIFICATION_EXCEPTION.getErrorCode(), exception.getErrorCode());
+    }
+
+    @Test
+    public void should_preserveVerifierErrorCode_when_downloadVerificationFails() throws Exception {
+        TokenResponseDTO tokenResponse = getTokenResponseDTO();
+        String credentialConfigurationId = "CredentialType1";
+        String walletId = "wallet123";
+        String base64Key = "testKey123";
+        String localIssuerId = "issuer1";
+        String locale = "en";
+
+        IssuerConfig localIssuerConfig = mock(IssuerConfig.class);
+        IssuerDTO mockIssuerDTO = getIssuerConfigDTO(localIssuerId);
+        CredentialIssuerWellKnownResponse mockWellKnownResponse = new CredentialIssuerWellKnownResponse();
+        mockWellKnownResponse.setCredentialEndPoint("https://example.com/credential");
+        mockWellKnownResponse.setVersion(VCSpecificationVersion.DRAFT_13);
+
+        when(localIssuerConfig.getIssuerDTO()).thenReturn(mockIssuerDTO);
+        when(localIssuerConfig.getWellKnownResponse()).thenReturn(mockWellKnownResponse);
+        when(issuersService.getIssuerConfig(localIssuerId, credentialConfigurationId)).thenReturn(localIssuerConfig);
+        when(vcDownloadHandlerFactory.getHandler(VCSpecificationVersion.DRAFT_13)).thenReturn(vcDownloadHandler);
+        when(vcDownloadHandler.downloadCredential(any(), any(), any(), any(), any(), any(), eq(true), any()))
+                .thenReturn(getVCCredentialResponseDTO(credentialConfigurationId));
+        when(credentialVerifierService.verify(any()))
+                .thenThrow(new VCVerificationException("err_invalid_valid_until_mso", "Credential validUntil has passed"));
+
+        VCVerificationException exception = assertThrows(VCVerificationException.class, () ->
+                downloadAndStore(tokenResponse, credentialConfigurationId, walletId, base64Key, localIssuerId, locale));
+
+        assertEquals("err_invalid_valid_until_mso", exception.getErrorCode());
     }
 
     @Test
@@ -534,6 +627,84 @@ public class CredentialServiceTest {
     }
 
     @Test
+    public void should_storeCredentialWithoutLastCheckedAt_when_statusListUnavailable() throws Exception {
+        TokenResponseDTO tokenResponse = getTokenResponseDTO();
+        String credentialConfigurationId = "CredentialType1";
+        String localIssuerId = "issuer1";
+        String base64Key = "testKey123";
+
+        IssuerConfig localIssuerConfig = mock(IssuerConfig.class);
+        CredentialIssuerWellKnownResponse mockWellKnownResponse = new CredentialIssuerWellKnownResponse();
+        mockWellKnownResponse.setCredentialEndPoint("https://example.com/credential");
+        mockWellKnownResponse.setVersion(VCSpecificationVersion.DRAFT_13);
+        when(localIssuerConfig.getIssuerDTO()).thenReturn(getIssuerConfigDTO(localIssuerId));
+        when(localIssuerConfig.getWellKnownResponse()).thenReturn(mockWellKnownResponse);
+        when(issuersService.getIssuerConfig(localIssuerId, credentialConfigurationId)).thenReturn(localIssuerConfig);
+        when(vcDownloadHandlerFactory.getHandler(VCSpecificationVersion.DRAFT_13)).thenReturn(vcDownloadHandler);
+        when(vcDownloadHandler.downloadCredential(any(), any(), any(), any(), any(), any(), eq(true), any()))
+                .thenReturn(getVCCredentialResponseDTO(credentialConfigurationId));
+        when(credentialVerifierService.verify(any(VCCredentialResponse.class)))
+                .thenThrow(new CredentialStatusException(CREDENTIAL_STATUS_UNAVAILABLE, true));
+        when(objectMapper.writeValueAsString(any())).thenReturn("{\"credential\":\"data\"}");
+        when(dataProtectionService.encryptCredential(any(), eq(base64Key))).thenReturn("encrypted-credential");
+        when(walletCredentialsRepository.save(any(VerifiableCredential.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        VerifiableCredentialResponseDTO result = downloadAndStore(
+                tokenResponse, credentialConfigurationId, "wallet123", base64Key, localIssuerId, "en");
+
+        ArgumentCaptor<VerifiableCredential> saved = ArgumentCaptor.forClass(VerifiableCredential.class);
+        verify(walletCredentialsRepository).save(saved.capture());
+        assertNull(saved.getValue().getStatusChecks());
+        assertNull(saved.getValue().getStatusLastCheckedAt());
+        assertEquals(Boolean.TRUE, saved.getValue().getExpired());
+        assertEquals(List.of(), result.getStatusChecks());
+        assertNull(result.getLastCheckedAt());
+        assertEquals(Boolean.TRUE, result.getIsExpired());
+    }
+
+    @Test
+    public void should_storeRevokedCredential_when_statusIsInvalid() throws Exception {
+        TokenResponseDTO tokenResponse = getTokenResponseDTO();
+        String credentialConfigurationId = "CredentialType1";
+        String localIssuerId = "issuer1";
+        String base64Key = "testKey123";
+
+        IssuerConfig localIssuerConfig = mock(IssuerConfig.class);
+        CredentialIssuerWellKnownResponse mockWellKnownResponse = new CredentialIssuerWellKnownResponse();
+        mockWellKnownResponse.setCredentialEndPoint("https://example.com/credential");
+        mockWellKnownResponse.setVersion(VCSpecificationVersion.DRAFT_13);
+        when(localIssuerConfig.getIssuerDTO()).thenReturn(getIssuerConfigDTO(localIssuerId));
+        when(localIssuerConfig.getWellKnownResponse()).thenReturn(mockWellKnownResponse);
+        when(issuersService.getIssuerConfig(localIssuerId, credentialConfigurationId)).thenReturn(localIssuerConfig);
+        when(vcDownloadHandlerFactory.getHandler(VCSpecificationVersion.DRAFT_13)).thenReturn(vcDownloadHandler);
+        when(vcDownloadHandler.downloadCredential(any(), any(), any(), any(), any(), any(), eq(true), any()))
+                .thenReturn(getVCCredentialResponseDTO(credentialConfigurationId));
+        when(credentialVerifierService.verify(any(VCCredentialResponse.class)))
+                .thenReturn(new CredentialVerificationResult(List.of(
+                        new CredentialStatusCheck("revocation", false)), false));
+        when(objectMapper.writeValueAsString(any())).thenReturn("{\"credential\":\"data\"}");
+        when(dataProtectionService.encryptCredential(any(), eq(base64Key))).thenReturn("encrypted-credential");
+        when(walletCredentialsRepository.save(any(VerifiableCredential.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        VerifiableCredentialResponseDTO result = downloadAndStore(
+                tokenResponse, credentialConfigurationId, "wallet123", base64Key, localIssuerId, "en");
+
+        ArgumentCaptor<VerifiableCredential> saved = ArgumentCaptor.forClass(VerifiableCredential.class);
+        verify(walletCredentialsRepository).save(saved.capture());
+        assertEquals("revocation", saved.getValue().getStatusChecks().get(0).getPurpose());
+        assertFalse(saved.getValue().getStatusChecks().get(0).isValid());
+        assertNotNull(saved.getValue().getStatusLastCheckedAt());
+        assertEquals(Boolean.FALSE, saved.getValue().getExpired());
+        assertFalse(result.getStatusChecks().get(0).isValid());
+        assertEquals(Boolean.FALSE, result.getIsExpired());
+        assertNotNull(result.getLastCheckedAt());
+    }
+
+    private CredentialVerificationResult acceptedCredential() {
+        return new CredentialVerificationResult(List.of(), false);
+    }
+
+    @Test
     public void shouldThrowCredentialProcessingExceptionWhenSerializationFails() throws Exception {
         TokenResponseDTO tokenResponse = getTokenResponseDTO();
         String credentialConfigurationId = "CredentialType1";
@@ -555,7 +726,7 @@ public class CredentialServiceTest {
         when(vcDownloadHandlerFactory.getHandler(VCSpecificationVersion.DRAFT_13)).thenReturn(vcDownloadHandler);
         when(vcDownloadHandler.downloadCredential(any(), any(), any(), any(), any(), any(), eq(true), any()))
                 .thenReturn(getVCCredentialResponseDTO(credentialConfigurationId));
-        when(credentialVerifierService.verify(any(VCCredentialResponse.class))).thenReturn(true);
+        when(credentialVerifierService.verify(any(VCCredentialResponse.class))).thenReturn(acceptedCredential());
 
         // Mock objectMapper to throw JsonProcessingException
         when(objectMapper.writeValueAsString(any()))
@@ -591,7 +762,7 @@ public class CredentialServiceTest {
         when(vcDownloadHandlerFactory.getHandler(VCSpecificationVersion.DRAFT_13)).thenReturn(vcDownloadHandler);
         when(vcDownloadHandler.downloadCredential(any(), any(), any(), any(), any(), any(), eq(true), any()))
                 .thenReturn(getVCCredentialResponseDTO(credentialConfigurationId));
-        when(credentialVerifierService.verify(any(VCCredentialResponse.class))).thenReturn(true);
+        when(credentialVerifierService.verify(any(VCCredentialResponse.class))).thenReturn(acceptedCredential());
         when(objectMapper.writeValueAsString(any())).thenReturn("{\"credential\":\"data\"}");
 
         // Mock dataProtectionService to throw exception
@@ -628,7 +799,7 @@ public class CredentialServiceTest {
         when(vcDownloadHandlerFactory.getHandler(VCSpecificationVersion.DRAFT_13)).thenReturn(vcDownloadHandler);
         when(vcDownloadHandler.downloadCredential(any(), any(), any(), any(), any(), any(), eq(true), any()))
                 .thenReturn(getVCCredentialResponseDTO(credentialConfigurationId));
-        when(credentialVerifierService.verify(any(VCCredentialResponse.class))).thenReturn(true);
+        when(credentialVerifierService.verify(any(VCCredentialResponse.class))).thenReturn(acceptedCredential());
         when(objectMapper.writeValueAsString(any())).thenReturn("{\"credential\":\"data\"}");
         when(dataProtectionService.encryptCredential(any(), eq(base64Key))).thenReturn("encrypted-credential");
 
