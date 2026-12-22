@@ -473,7 +473,7 @@
         <dependency>
             <groupId>io.inji</groupId>
             <artifactId>injivcrenderer-jar</artifactId>
-            <version>1.0.0-rc.2-SNAPSHOT</version>
+            <version>1.0.0-rc.3-SNAPSHOT</version>
         </dependency>
         <dependency>
             <groupId>org.apache.pdfbox</groupId>
