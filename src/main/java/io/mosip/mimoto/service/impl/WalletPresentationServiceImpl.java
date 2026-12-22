@@ -32,6 +32,7 @@ import io.mosip.mimoto.util.SelectedSdClaimsUtil;
 import io.mosip.openID4VP.OpenID4VP;
 import io.mosip.openID4VP.authorizationRequest.AuthorizationDcqlRequest;
 import io.mosip.openID4VP.authorizationRequest.AuthorizationPresentationExchangeRequest;
+import io.mosip.openID4VP.authorizationRequest.presentationDefinition.Filter;
 import io.mosip.openID4VP.authorizationRequest.presentationDefinition.InputDescriptor;
 import io.mosip.openID4VP.authorizationRequest.AuthorizationRequest;
 import io.mosip.openID4VP.authorizationRequest.Verifier;
@@ -397,7 +398,19 @@ public class WalletPresentationServiceImpl implements WalletPresentationService 
         String selected = normalizeSdClaimPath(selectedPath);
         String requested = normalizeSdClaimPath(DcqlClaimSetHelper.buildClaimPath(segments));
         return DcqlClaimSetHelper.claimPathMatches(selected, requested)
-                || isDescendantOfRequestedPath(selected, requested);
+                || isDescendantOfRequestedPath(selected, requested)
+                || isAncestorOfRequestedPath(selected, requested);
+    }
+
+    /**
+     * True when {@code selected} is a parent of {@code requested}. A selected disclosure carries
+     * its clear children, so it must be kept when the query asks for one of them
+     * (e.g. {@code address} supplying {@code address.city}).
+     */
+    private boolean isAncestorOfRequestedPath(String selected, String requested) {
+        return requested.length() > selected.length()
+                && requested.startsWith(selected)
+                && (requested.charAt(selected.length()) == '.' || requested.charAt(selected.length()) == '[');
     }
 
     /**
@@ -644,11 +657,11 @@ public class WalletPresentationServiceImpl implements WalletPresentationService 
                     || descriptor.getConstraints().getFields() == null) {
                 continue;
             }
-            Set<MdocClaim> heldClaims = heldMdocClaims(resolveCredentialForSubmission(sessionDto, walletCredentialsById));
+            Map<MdocClaim, Object> heldClaims = heldMdocClaims(resolveCredentialForSubmission(sessionDto, walletCredentialsById));
             List<String> paths = descriptor.getConstraints().getFields().stream()
                     .filter(Objects::nonNull)
                     .filter(field -> field.getPath() != null)
-                    .map(field -> firstHeldPath(field.getPath(), heldClaims))
+                    .map(field -> firstHeldPath(field.getPath(), field.getFilter(), heldClaims))
                     .filter(Objects::nonNull)
                     .distinct()
                     .toList();
@@ -662,23 +675,35 @@ public class WalletPresentationServiceImpl implements WalletPresentationService 
 
     /**
      * The entries of a Presentation Exchange field's {@code path} are alternatives tried in order,
-     * so only the first one the credential holds is disclosed. When the held claims are unknown,
-     * the first non-null entry is used and the mdoc filter drops it if the credential lacks it.
+     * so only the first one the credential holds and whose value passes the field filter (the same
+     * check credential matching applies) is disclosed. When the held claims are unknown, the first
+     * non-null entry is used and the mdoc filter drops it if the credential lacks it.
      */
-    private String firstHeldPath(List<String> alternatives, Set<MdocClaim> heldClaims) {
+    private String firstHeldPath(List<String> alternatives, Filter filter, Map<MdocClaim, Object> heldClaims) {
         return alternatives.stream()
                 .filter(Objects::nonNull)
-                .filter(path -> heldClaims.isEmpty() || heldClaims.contains(MdocSelectiveDisclosureUtil.parse(path)))
+                .filter(path -> heldClaims.isEmpty() || holdsMatchingValue(path, filter, heldClaims))
                 .findFirst()
                 .orElse(null);
     }
 
+    private boolean holdsMatchingValue(String path, Filter filter, Map<MdocClaim, Object> heldClaims) {
+        MdocClaim claim = MdocSelectiveDisclosureUtil.parse(path);
+        if (claim == null || !heldClaims.containsKey(claim)) {
+            return false;
+        }
+        Object value = heldClaims.get(claim);
+        // A null value never satisfies a filter, as in credential matching
+        return filter == null || (value != null && CredentialMatchingServiceImpl.matchesFilter(value, filter));
+    }
+
     /**
-     * Namespace and element of every issuer-signed item the mdoc holds, read from the handler's
-     * {@code sdClaimValues} (namespace to element map). Empty when the credential cannot be read.
+     * Namespace and element of every issuer-signed item the mdoc holds, with its value, read from
+     * the handler's {@code sdClaimValues} (namespace to element map). Empty when the credential
+     * cannot be read.
      */
-    private Set<MdocClaim> heldMdocClaims(DecryptedCredentialDTO credential) {
-        Set<MdocClaim> held = new HashSet<>();
+    private Map<MdocClaim, Object> heldMdocClaims(DecryptedCredentialDTO credential) {
+        Map<MdocClaim, Object> held = new HashMap<>();
         try {
             Map<String, ?> allProps = credentialFormatHandlerFactory
                     .getHandler(credential.getCredential().getFormat())
@@ -686,9 +711,9 @@ public class WalletPresentationServiceImpl implements WalletPresentationService 
             if (allProps != null && allProps.get("sdClaimValues") instanceof Map<?, ?> byNamespace) {
                 byNamespace.forEach((namespace, elements) -> {
                     if (namespace instanceof String ns && elements instanceof Map<?, ?> elementMap) {
-                        elementMap.keySet().forEach(element -> {
+                        elementMap.forEach((element, value) -> {
                             if (element instanceof String el) {
-                                held.add(new MdocClaim(ns, el));
+                                held.put(new MdocClaim(ns, el), value);
                             }
                         });
                     }
