@@ -542,7 +542,7 @@ public class CredentialMatchingServiceImpl implements CredentialMatchingService 
         return properties;
     }
 
-    private boolean matchesFilter(Object match, Filter filter) {
+    static boolean matchesFilter(Object match, Filter filter) {
         if (filter == null) {
             return true;
         }
