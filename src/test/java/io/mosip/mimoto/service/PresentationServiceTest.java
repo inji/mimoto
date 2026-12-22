@@ -850,6 +850,7 @@ public class PresentationServiceTest {
         assertNotNull(result);
         assertEquals(1, result.getInputDescriptors().size());
         InputDescriptorDTO inputDescriptor = result.getInputDescriptors().get(0);
+        assertEquals("org.iso.18013.5.1.mDL", inputDescriptor.getId());
         assertTrue(inputDescriptor.getFormat().containsKey("mso_mdoc"));
         assertEquals("required", inputDescriptor.getConstraints().getLimitDisclosure());
         assertNotNull(inputDescriptor.getConstraints().getFields());

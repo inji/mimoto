@@ -35,6 +35,7 @@ import io.mosip.openID4VP.authorizationRequest.clientMetadata.ClientMetadata;
 import io.mosip.openID4VP.authorizationRequest.clientMetadata.ClientMetadataDraft23;
 import io.mosip.openID4VP.authorizationRequest.presentationDefinition.Constraints;
 import io.mosip.openID4VP.authorizationRequest.presentationDefinition.Fields;
+import io.mosip.openID4VP.authorizationRequest.presentationDefinition.Filter;
 import io.mosip.openID4VP.authorizationRequest.presentationDefinition.InputDescriptor;
 import io.mosip.openID4VP.authorizationRequest.presentationDefinition.PresentationDefinition;
 import io.mosip.openID4VP.authorizationResponse.unsignedVPToken.UnsignedVPToken;
@@ -2638,8 +2639,55 @@ public class WalletPresentationServiceTest {
         assertEquals(List.of("$['org.iso.18013.5.1']['given_name_national_character']"), result.get("mdoc-cred-1"));
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    public void should_discloseAlternativeMatchingFieldFilter_when_firstHeldPathFailsTheFilter() throws Exception {
+        Map<String, Object> elements = new LinkedHashMap<>();
+        elements.put("given_name", "Alice");
+        elements.put("given_name_national_character", "アリス");
+
+        Map<String, List<String>> result = resolvePeMdocClaimsForHeldElements(
+                elements, new Filter("string", "アリス"));
+
+        assertEquals(List.of("$['org.iso.18013.5.1']['given_name_national_character']"), result.get("mdoc-cred-1"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void should_discloseFirstHeldPath_when_itPassesTheFieldFilter() throws Exception {
+        Map<String, Object> elements = new LinkedHashMap<>();
+        elements.put("given_name", "Alice");
+        elements.put("given_name_national_character", "アリス");
+
+        Map<String, List<String>> result = resolvePeMdocClaimsForHeldElements(
+                elements, new Filter("string", "Alice"));
+
+        assertEquals(List.of("$['org.iso.18013.5.1']['given_name']"), result.get("mdoc-cred-1"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void should_skipNullValuedPath_when_fieldFilterPatternOccursInNull() throws Exception {
+        Map<String, Object> elements = new LinkedHashMap<>();
+        elements.put("given_name", null);
+        elements.put("given_name_national_character", "Paul");
+
+        Map<String, List<String>> result = resolvePeMdocClaimsForHeldElements(
+                elements, new Filter("string", "ul"));
+
+        assertEquals(List.of("$['org.iso.18013.5.1']['given_name_national_character']"), result.get("mdoc-cred-1"));
+    }
+
     @SuppressWarnings("unchecked")
     private Map<String, List<String>> resolvePeMdocClaimsForHeldElements(List<String> heldElements) throws Exception {
+        Map<String, Object> elements = new LinkedHashMap<>();
+        heldElements.forEach(element -> elements.put(element, "value"));
+        return resolvePeMdocClaimsForHeldElements(elements, null);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, List<String>> resolvePeMdocClaimsForHeldElements(
+            Map<String, Object> elements, Filter filter) throws Exception {
         Method method = WalletPresentationServiceImpl.class.getDeclaredMethod(
                 "resolveSubmissionSdClaims", SubmitPresentationRequestDTO.class,
                 VerifiablePresentationSessionData.class, Map.class);
@@ -2648,7 +2696,7 @@ public class WalletPresentationServiceTest {
         Fields givenNameField = new Fields(
                 List.of("$['org.iso.18013.5.1']['given_name']",
                         "$['org.iso.18013.5.1']['given_name_national_character']"),
-                null, null, null, null, null);
+                null, null, null, filter, null);
         Map<String, Map<String, List<String>>> mdocFormat = Map.of("mso_mdoc", Map.of("alg", List.of("ES256")));
         InputDescriptor mdlDescriptor = new InputDescriptor(
                 "org.iso.18013.5.1.mDL", "", "", mdocFormat, new Constraints(List.of(givenNameField), null));
@@ -2669,8 +2717,6 @@ public class WalletPresentationServiceTest {
         peSessionData.setMatchingCredentials(List.of(mdocDto));
         peSessionData.setParsedAuthorizationRequest(peRequest);
 
-        Map<String, Object> elements = new LinkedHashMap<>();
-        heldElements.forEach(element -> elements.put(element, "value"));
         Map<String, Object> allProps = new HashMap<>();
         allProps.put("sdClaimValues", Map.of("org.iso.18013.5.1", elements));
         when(credentialFormatHandlerFactory.getHandler(CredentialFormat.MSO_MDOC.getFormat()))
@@ -2860,6 +2906,16 @@ public class WalletPresentationServiceTest {
                 dcqlQuery("q", "dc+sd-jwt", List.of("address")), "dc+sd-jwt");
 
         assertEquals(List.of("address.city"), result.get("cred-1"));
+    }
+
+    @Test
+    public void should_keepSelectedParent_when_queryRequestsItsClearChild() throws Exception {
+        Map<String, List<String>> selected = Map.of("cred-1", List.of("address", "addressLine1"));
+
+        Map<String, List<String>> result = invokeScopeSdClaimsToQuery(selected, "cred-1",
+                dcqlQuery("q", "dc+sd-jwt", List.of("address", "city")), "dc+sd-jwt");
+
+        assertEquals(List.of("address"), result.get("cred-1"));
     }
 
     @Test

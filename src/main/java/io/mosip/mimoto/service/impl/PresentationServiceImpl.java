@@ -303,7 +303,7 @@ public class PresentationServiceImpl implements PresentationService {
                     .filter(FilterDTO.builder().type("string").pattern(docType).build())
                     .build();
             inputDescriptors.add(InputDescriptorDTO.builder()
-                    .id(UUID.randomUUID().toString())
+                    .id(docType)
                     .constraints(ConstraintsDTO.builder()
                             .limitDisclosure("required")
                             .fields(new FieldDTO[]{field})
