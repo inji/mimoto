@@ -27,6 +27,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class MdocSelectiveDisclosureUtilTest {
@@ -239,6 +240,19 @@ public class MdocSelectiveDisclosureUtilTest {
 
         assertEquals(1, items.getDataItems().size());
         assertArrayEquals(ratio, ((ByteString) items.getDataItems().get(0)).getBytes());
+    }
+
+    @Test
+    public void should_keepBase64UrlVariant_when_paddedInputHasUrlSafeCharacters() throws Exception {
+        byte[] original = encode(document(MDL_DOC_TYPE, isoItems(item(0, "given_name", "~~~~~~~"))));
+        // padded base64url that also uses '-' or '_'
+        String mdoc = Base64.getUrlEncoder().encodeToString(original);
+        assertTrue(mdoc.endsWith("=") && (mdoc.contains("-") || mdoc.contains("_")));
+
+        String filtered = MdocSelectiveDisclosureUtil.filter(mdoc, List.of("org.iso.18013.5.1.given_name"));
+
+        assertFalse(filtered.contains("+") || filtered.contains("/"));
+        assertArrayEquals(original, Base64.getUrlDecoder().decode(filtered));
     }
 
     @Test
