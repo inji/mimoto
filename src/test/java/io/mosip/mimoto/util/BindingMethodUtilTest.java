@@ -3,7 +3,6 @@ package io.mosip.mimoto.util;
 import com.nimbusds.jose.jwk.JWK;
 import io.mosip.mimoto.constant.BindingMethod;
 import io.mosip.mimoto.constant.SigningAlgorithm;
-import io.mosip.mimoto.exception.InvalidRequestException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -61,15 +60,26 @@ class BindingMethodUtilTest {
     }
 
     @Test
-    void selectBindingMethodThrowsWhenNoOverlapWithPriorityList() {
-        assertThrows(InvalidRequestException.class,
-                () -> bindingMethodUtil.selectBindingMethod(List.of("unknown-method", "another-unsupported")));
+    void selectBindingMethodFallsBackToDidJwkWhenNoOverlapWithPriorityList() {
+        assertEquals(BindingMethod.DID_JWK,
+                bindingMethodUtil.selectBindingMethod(List.of("unknown-method", "another-unsupported")));
     }
 
     @Test
-    void selectBindingMethodThrowsWhenIssuerOnlyListsMethodNotInWalletPriority() {
+    void selectBindingMethodFallsBackToDidJwkWhenIssuerOnlyListsMethodNotInWalletPriority() {
         ReflectionTestUtils.setField(bindingMethodUtil, "bindingMethodsPriorityOrder", "did:key");
-        assertThrows(InvalidRequestException.class, () -> bindingMethodUtil.selectBindingMethod(List.of("jwk")));
+        assertEquals(BindingMethod.DID_JWK, bindingMethodUtil.selectBindingMethod(List.of("jwk")));
+    }
+
+    @Test
+    void selectBindingMethodTreatsCoseKeyAsJwk() {
+        assertEquals(BindingMethod.JWK, bindingMethodUtil.selectBindingMethod(List.of("cose_key")));
+    }
+
+    @Test
+    void selectBindingMethodCoseKeyFallsBackToDidJwkWhenJwkNotInWalletPriority() {
+        ReflectionTestUtils.setField(bindingMethodUtil, "bindingMethodsPriorityOrder", "did:key");
+        assertEquals(BindingMethod.DID_JWK, bindingMethodUtil.selectBindingMethod(List.of("cose_key")));
     }
 
     @Test

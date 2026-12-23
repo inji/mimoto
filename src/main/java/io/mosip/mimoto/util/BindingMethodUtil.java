@@ -7,7 +7,6 @@ import com.nimbusds.jose.jwk.OctetKeyPair;
 import com.nimbusds.jose.jwk.RSAKey;
 import io.mosip.mimoto.constant.BindingMethod;
 import io.mosip.mimoto.constant.SigningAlgorithm;
-import io.mosip.mimoto.exception.InvalidRequestException;
 import lombok.extern.slf4j.Slf4j;
 import org.bouncycastle.asn1.pkcs.RSAPublicKey;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,11 +17,11 @@ import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
-
-import static io.mosip.mimoto.exception.ErrorConstants.INVALID_REQUEST;
 
 @Component
 @Slf4j
@@ -36,6 +35,7 @@ public class BindingMethodUtil {
 
     private static final String BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
     private static final BindingMethod DEFAULT_BINDING_METHOD = BindingMethod.DID_JWK;
+    private static final String COSE_KEY = "cose_key";
 
     @Value("${binding.methods.supported.order:jwk,did:jwk,did:key}")
     private String bindingMethodsPriorityOrder;
@@ -48,8 +48,9 @@ public class BindingMethodUtil {
 
     /**
      * Selects the binding method to use based on the issuer's advertised list and the
-     * configured wallet priority order. Falls back to did:jwk if the issuer list is missing or empty;
-     * throws InvalidRequestException if a non-empty list has no method the wallet supports.
+     * configured wallet priority order. cose_key (mso_mdoc) is treated as jwk since the proof JWT carries the
+     * same public key as a JWK. Falls back to did:jwk if the issuer list is missing, empty, or has no method
+     * the wallet supports.
      */
     public BindingMethod selectBindingMethod(List<String> issuerSupportedBindingMethods) {
         if (issuerSupportedBindingMethods == null || issuerSupportedBindingMethods.isEmpty()) {
@@ -58,8 +59,13 @@ public class BindingMethodUtil {
         }
         List<String> priorityList = getBindingMethodsPriorityOrder();
         log.info("Selecting binding method — issuer supports: {}, wallet priority: {}", issuerSupportedBindingMethods, priorityList);
+        Set<String> advertised = new HashSet<>(issuerSupportedBindingMethods);
+        // mso_mdoc binds the device COSE key; the JWT proof conveys the same public key as a JWK.
+        if (advertised.contains(COSE_KEY)) {
+            advertised.add(BindingMethod.JWK.getValue());
+        }
         BindingMethod selected = priorityList.stream()
-                .filter(issuerSupportedBindingMethods::contains)
+                .filter(advertised::contains)
                 .map(method -> {
                     try {
                         return BindingMethod.fromString(method);
@@ -70,10 +76,10 @@ public class BindingMethodUtil {
                 })
                 .filter(Objects::nonNull)
                 .findFirst()
-                .orElseThrow(() -> {
-                    log.error("No supported binding method found in issuer list: {}, wallet priority: {}", issuerSupportedBindingMethods, priorityList);
-                    return new InvalidRequestException(INVALID_REQUEST.getErrorCode(),
-                            "No compatible cryptographic binding method. Issuer supports: " + issuerSupportedBindingMethods);
+                .orElseGet(() -> {
+                    log.warn("No supported binding method in issuer list: {}, wallet priority: {}, falling back to {}",
+                            issuerSupportedBindingMethods, priorityList, DEFAULT_BINDING_METHOD);
+                    return DEFAULT_BINDING_METHOD;
                 });
         log.info("Selected binding method: {}", selected);
         return selected;
