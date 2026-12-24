@@ -1,7 +1,6 @@
 {
     "description": "Inji Web (mimoto) - OID4VP 1.0 Final wallet - mso_mdoc",
     "client": {
-        "client_id": "did:key:z6MktnR3rxsb83HFSQUQCkCj7iwFqdnmt5Gv3sDMsqQJ9aVA",
         "authorization_encrypted_response_alg": "ECDH-ES",
         "dcql": {
             "credentials": [

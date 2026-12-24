@@ -52,7 +52,8 @@ public class ConformancePlanTest extends MimotoUtil implements ITest {
 	private static final String AUTHORIZE_URL_PLACEHOLDER = "$INJIWEB_AUTHORIZE_URL$";
 	private static final String WALLET_JWKS_PLACEHOLDER = "\"$CONFORMANCE_WALLET_JWKS$\"";
 	private static final String WALLET_JWKS_ENV = "CONFORMANCE_WALLET_JWKS";
-	private static final String WALLET_JWKS_FILE_ENV = "CONFORMANCE_WALLET_JWKS_FILE";
+	private static final String X509_WALLET_JWKS_PLACEHOLDER = "\"$CONFORMANCE_X509_WALLET_JWKS$\"";
+	private static final String X509_WALLET_JWKS_ENV = "CONFORMANCE_X509_WALLET_JWKS";
 	private static final DateTimeFormatter RUN_TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
 	private ConformancePlanConfig plan;
@@ -130,8 +131,13 @@ public class ConformancePlanTest extends MimotoUtil implements ITest {
 		try {
 			ConformanceDriverFactory.validate(plan);
 			String suiteConfig = variant.configuration(plan.suiteConfigTemplate())
-					.replace(AUTHORIZE_URL_PLACEHOLDER, injiWebAuthorizeUrl())
-					.replace(WALLET_JWKS_PLACEHOLDER, walletJwks());
+					.replace(AUTHORIZE_URL_PLACEHOLDER, injiWebAuthorizeUrl());
+			if (suiteConfig.contains(WALLET_JWKS_PLACEHOLDER)) {
+				suiteConfig = suiteConfig.replace(WALLET_JWKS_PLACEHOLDER, walletJwks(WALLET_JWKS_ENV));
+			}
+			if (suiteConfig.contains(X509_WALLET_JWKS_PLACEHOLDER)) {
+				suiteConfig = suiteConfig.replace(X509_WALLET_JWKS_PLACEHOLDER, walletJwks(X509_WALLET_JWKS_ENV));
+			}
 			suitePlan = suite.createPlan(plan.suitePlanName(), variant.selectionJson(), suiteConfig);
 			reportFolder = new File("testng-report/conformance/" + plan.key() + "/" + variant.name() + "/" + RUN_TIMESTAMP_FORMAT.format(LocalDateTime.now()) + "-" + suitePlan.id());
 			Reporter.log("Conformance plan " + plan.displayName() + " (" + plan.key() + ", " + variant.name() + ") created as " + suitePlan.id() + " on " + suite.baseUrl() + " with modules " + suitePlan.modules().stream().map(ConformancePlanModule::moduleName).toList());
@@ -142,25 +148,25 @@ public class ConformancePlanTest extends MimotoUtil implements ITest {
 	}
 
 	/**
-	 * Returns the wallet's JWKS (including its private keys). CONFORMANCE_WALLET_JWKS_FILE, when set,
-	 * names a file holding it (local runs keep it out of the IDE settings); otherwise
-	 * CONFORMANCE_WALLET_JWKS holds the JSON itself (the pod gets it from a Kubernetes Secret). Fails
-	 * when neither is usable, so setUpPlan reports the cause on every module.
+	 * Returns the selected JWKS (including its private keys). The environment variable with the
+	 * _FILE suffix takes precedence over the variable holding JSON directly. Fails when neither is
+	 * usable, so setUpPlan reports the cause on every module.
 	 */
-	private static String walletJwks() {
-		String filePath = System.getenv(WALLET_JWKS_FILE_ENV);
+	private static String walletJwks(String environmentVariable) {
+		String fileEnvironmentVariable = environmentVariable + "_FILE";
+		String filePath = System.getenv(fileEnvironmentVariable);
 		String json;
 		if (filePath != null && !filePath.isBlank()) {
 			Path file = Paths.get(filePath.trim());
 			try {
 				json = Files.readString(file);
 			} catch (IOException e) {
-				throw new IllegalStateException("Cannot read the wallet JWKS file named by " + WALLET_JWKS_FILE_ENV + ": " + file.toAbsolutePath(), e);
+				throw new IllegalStateException("Cannot read the wallet JWKS file named by " + fileEnvironmentVariable + ": " + file.toAbsolutePath(), e);
 			}
 		} else {
-			json = System.getenv(WALLET_JWKS_ENV);
+			json = System.getenv(environmentVariable);
 			if (json == null || json.isBlank()) {
-				throw new IllegalStateException("Set " + WALLET_JWKS_FILE_ENV + " to a file holding the wallet JWKS, or " + WALLET_JWKS_ENV + " to the JWKS itself");
+				throw new IllegalStateException("Set " + fileEnvironmentVariable + " to a file holding the wallet JWKS, or " + environmentVariable + " to the JWKS itself");
 			}
 		}
 		json = json.trim();

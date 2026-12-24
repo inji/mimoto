@@ -63,13 +63,16 @@ public class Oid4vpWalletDriver implements ConformanceModuleDriver {
 		String credentialType = selection.getString("credential_type");
 		String responseMode = selection.getString("response_mode");
 		String clientIdPrefix = selection.getString("client_id_prefix");
+		boolean directPost = "direct_post".equals(responseMode) || "direct_post.jwt".equals(responseMode);
 		if ("custom".equals(credentialType) && (config.optJSONObject("client") == null || config.getJSONObject("client").optJSONObject("dcql") == null)) {
 			throw invalid(plan, variant, "client.dcql is required for credential_type=custom");
 		}
-		if (("direct_post".equals(responseMode) || "direct_post.jwt".equals(responseMode)) && !hasText(config.optJSONObject("server"), "authorization_endpoint")) {
+		if (directPost && !hasText(config.optJSONObject("server"), "authorization_endpoint")) {
 			throw invalid(plan, variant, "server.authorization_endpoint is required for " + responseMode);
 		}
-		if (("decentralized_identifier".equals(clientIdPrefix) || "pre_registered".equals(clientIdPrefix) || "x509_san_dns".equals(clientIdPrefix)) && !hasText(config.optJSONObject("client"), "client_id")) {
+		boolean requiresClientId = "decentralized_identifier".equals(clientIdPrefix) || "pre_registered".equals(clientIdPrefix)
+				|| ("x509_san_dns".equals(clientIdPrefix) && !directPost);
+		if (requiresClientId && !hasText(config.optJSONObject("client"), "client_id")) {
 			throw invalid(plan, variant, "client.client_id is required for client_id_prefix=" + clientIdPrefix);
 		}
 	}
@@ -171,8 +174,9 @@ public class Oid4vpWalletDriver implements ConformanceModuleDriver {
 	}
 
 	/**
-	 * Handles a request that nothing in the wallet satisfies: mimoto must offer no credential, and the
-	 * user then rejects the request. Unexpected if mimoto could satisfy it after all.
+	 * Fetches matching credentials and requires the DCQL query to be unsatisfiable, then trusts
+	 * the verifier if needed and sends a rejection PATCH. Matching errors, a satisfiable query,
+	 * or a failed rejection are product problems, not acceptable refusal evidence.
 	 */
 	private ConformanceDriverOutcome rejectUnmatchedRequest(Response presentationResponse, ResponseLog responseLog) {
 		String presentationId = presentationId(presentationResponse);
@@ -181,7 +185,8 @@ public class Oid4vpWalletDriver implements ConformanceModuleDriver {
 		if (matchingResponse.getStatusCode() != 200) {
 			return ConformanceDriverOutcome.unexpected(responseLog.text(), "fetching matching credentials failed: HTTP " + matchingResponse.getStatusCode() + " " + matchingResponse.asString());
 		}
-		if (selector.canSatisfy(new JSONObject(matchingResponse.asString()))) {
+		JSONObject matchingCredentials = new JSONObject(matchingResponse.asString());
+		if (selector.canSatisfy(matchingCredentials)) {
 			// The wallet should have found the request unsatisfiable. Rejecting anyway would hide
 			// that from the suite.
 			return ConformanceDriverOutcome.unexpected(responseLog.text(), "mimoto found a way to satisfy a request nothing in the wallet satisfies: " + matchingResponse.asString());
@@ -197,7 +202,7 @@ public class Oid4vpWalletDriver implements ConformanceModuleDriver {
 			}
 		}
 		Response rejection = wallet.rejectRequest(presentationId);
-		responseLog.add("PATCH .../presentations/" + presentationId + " (user rejected: access_denied)", rejection);
+		responseLog.add("PATCH .../presentations/" + presentationId + " (reject unmatched request)", rejection);
 		if (rejection.getStatusCode() != 200) {
 			return ConformanceDriverOutcome.unexpected(responseLog.text(), "rejecting the authorization request failed: HTTP " + rejection.getStatusCode() + " " + rejection.asString());
 		}
