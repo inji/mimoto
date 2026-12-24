@@ -5,8 +5,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -25,6 +23,7 @@ import org.testng.annotations.Test;
 
 import io.inji.testrig.apirig.mimoto.conformance.ConformanceDriverFactory;
 import io.inji.testrig.apirig.mimoto.conformance.core.ConformanceModuleRunner;
+import io.inji.testrig.apirig.mimoto.conformance.core.ConformanceRunReports;
 import io.inji.testrig.apirig.mimoto.conformance.core.config.ConformanceConfig;
 import io.inji.testrig.apirig.mimoto.conformance.core.config.ConformanceModuleScenario;
 import io.inji.testrig.apirig.mimoto.conformance.core.config.ConformancePlanConfig;
@@ -54,7 +53,6 @@ public class ConformancePlanTest extends MimotoUtil implements ITest {
 	private static final String WALLET_JWKS_ENV = "CONFORMANCE_WALLET_JWKS";
 	private static final String X509_WALLET_JWKS_PLACEHOLDER = "\"$CONFORMANCE_X509_WALLET_JWKS$\"";
 	private static final String X509_WALLET_JWKS_ENV = "CONFORMANCE_X509_WALLET_JWKS";
-	private static final DateTimeFormatter RUN_TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
 	private ConformancePlanConfig plan;
 	private ConformanceVariant variant;
@@ -107,6 +105,11 @@ public class ConformancePlanTest extends MimotoUtil implements ITest {
 			throw new IllegalStateException("Conformance variant was not selected by ConformancePlanRunner");
 		}
 		variant = plan.variant(variantName);
+		String reportDirectory = context.getCurrentXmlTest().getParameter(ConformanceRunReports.REPORT_DIRECTORY_PARAMETER);
+		if (reportDirectory == null || reportDirectory.isBlank()) {
+			throw new IllegalStateException("Conformance report directory was not supplied by ConformancePlanRunner");
+		}
+		reportFolder = new File(reportDirectory);
 		suite = new ConformanceSuiteClient(ConformanceConfig.suiteBaseUrl(), ConformanceConfig.suiteApiToken());
 		setUpPlan();
 
@@ -139,7 +142,6 @@ public class ConformancePlanTest extends MimotoUtil implements ITest {
 				suiteConfig = suiteConfig.replace(X509_WALLET_JWKS_PLACEHOLDER, walletJwks(X509_WALLET_JWKS_ENV));
 			}
 			suitePlan = suite.createPlan(plan.suitePlanName(), variant.selectionJson(), suiteConfig);
-			reportFolder = new File("testng-report/conformance/" + plan.key() + "/" + variant.name() + "/" + RUN_TIMESTAMP_FORMAT.format(LocalDateTime.now()) + "-" + suitePlan.id());
 			Reporter.log("Conformance plan " + plan.displayName() + " (" + plan.key() + ", " + variant.name() + ") created as " + suitePlan.id() + " on " + suite.baseUrl() + " with modules " + suitePlan.modules().stream().map(ConformancePlanModule::moduleName).toList());
 		} catch (RuntimeException e) {
 			planSetupError = "Could not set up conformance plan " + plan.key() + ", variant " + variant.name() + ": " + e.getMessage();
