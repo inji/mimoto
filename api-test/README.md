@@ -96,7 +96,7 @@ To execute the tests using Jar, use the following steps:
 
 2. Run the automation test suite JAR file:
    ```
-   java -jar -Dmodules=mimoto -Denv.user=api-internal.<env_name> -Denv.endpoint=<base_env> -Denv.testLevel=smokeAndRegression -jar apitest-mimoto-1.0.0-alpha.1-jar-with-dependencies.jar
+   java -Dmodules=mimoto -Denv.user=api-internal.<env_name> -Denv.endpoint=<base_env> -Denv.testLevel=smokeAndRegression -jar apitest-mimoto-1.0.0-alpha.1-jar-with-dependencies.jar
    ```
    
 # Using Eclipse IDE
@@ -168,7 +168,7 @@ To run the tests for both **Smoke** and **Regression**:
 
 ### Configuration maps
 
-Update the below **config maps** while running the automation in rancher or in mimoto.propertes file for local run:
+Update the below values while running the automation in rancher (supply them as Kubernetes **Secrets**) or in mimoto.propertes file for local run:
 
 1. google.client.id
 2. google.client.secret
@@ -176,6 +176,90 @@ Update the below **config maps** while running the automation in rancher or in m
 
 Update the below **config maps** if required 
 1. testCasesToExecute=TC_Mimoto_GetAllIssuers_01 (Pass the unique Identifier of the testcase that has to be ran)
+
+---
+
+## OID4VP Conformance Suite Automation (Test a Wallet)
+
+Besides the API tests above, this rig can run the [OpenID Foundation conformance suite](https://gitlab.com/openid/conformance-suite) **OID4VP 1.0 Final – Test a Wallet** plans against mimoto (the wallet behind inji-web), with no browser. The rig plays the user and calls mimoto's APIs; the suite plays the verifier.
+
+It is a separate entry point (`ConformancePlanRunner`) and does not run with the regular `InjiTestRunner`.
+
+### Available plans
+
+| Plan key (`conformance.plans`) | Credential | Prerequisite download |
+|---|---|---|
+| `oid4vp/wallet/VP1FinalWalletMdoc` | `mso_mdoc` (MockMdl) | Google login, create/unlock wallet, download MockMdl |
+| `oid4vp/wallet/VP1FinalWalletSdJwt` | `dc+sd-jwt` (Mock SD-JWT) | Google login, create/unlock wallet, add identity, download Mock SD-JWT |
+
+Each plan runs its variants (DID, X.509 SAN DNS, X.509 hash) one after another.
+
+Plan definitions live in `src/main/resources/mimoto/Conformance/oid4vp/wallet/<Plan>/` (`plan.yml` and `config.json`). Each plan has a TestNG suite file at `testNgXmlFiles/conformance/oid4vp/wallet/<Plan>.xml`.
+
+### How a run works
+
+1. For each selected plan and variant, TestNG runs the plan's prerequisite test cases (login, wallet, credential download).
+2. `ConformancePlanTest` creates the plan on the conformance suite and runs one TestNG case per suite module.
+3. For each module the rig starts it, waits until it is `WAITING`, then acts as the user: share the credential (`present`), expect mimoto to refuse the request (`reject_on_request`), or expect no matching credential and then reject (`reject_no_match`).
+4. The module result must match `expectedResult` in `plan.yml`. Modules run one at a time.
+5. Reports are written to `testng-report/conformance/<yyyyMMdd-HHmmss>-<id>/` (open its `index.html`). Per variant: `<plan key>/<variant>/testng/` (TestNG reports) and `suite/` (the suite's HTML report, signed `plan-<id>.zip`, and module logs).
+6. If `push-reports-to-s3=yes` in the config, the whole run folder is uploaded to S3 under `mimoto/conformance/<run folder>/`, with the index uploaded last. An upload failure makes the process exit non-zero; the local files are kept. The framework's own upload of individual HTML reports is unchanged and separate.
+
+The process exits non-zero if any variant has no passing module or any test fails. Negative modules usually end as `REVIEW`; a human must check them in the suite report before submitting for certification.
+
+### 1. Conformance suite
+
+Use the hosted suite (`https://www.certification.openid.net`, needs an API token) or a suite you run yourself ([setup guide](https://gitlab.com/openid/conformance-suite/-/wikis/Developers/Build-&-Run)).
+
+Mimoto must be able to reach the suite, so it needs a public https URL. For a local suite, expose it with a tunnel such as ngrok or cloudflared.
+
+### 2. Configure
+
+**`src/main/resources/config/mimoto.properties`**
+
+Declare each `conformance.*` key in this file (a blank value is fine). An environment variable with the exact same name, e.g. `conformance.baseUrl`, takes precedence over the file value.
+
+| Property | Meaning |
+|---|---|
+| `conformance.baseUrl` | Required. URL the rig uses to call the suite (e.g. `https://localhost:8443` or the hosted suite URL). |
+| `conformance.apiToken` | Only for a suite that requires login. |
+| `conformance.allowUntrustedTls` | Default `false` (certificates verified). Set `true` only for a local suite with a self-signed certificate, e.g. `https://localhost:8443`. |
+| `conformance.plans` | Comma separated plan keys to run. Empty runs all plans. |
+| `conformance.modules` | Comma separated suite module names to run, e.g. `oid4vp-1final-wallet-happy-flow`. Empty runs all. |
+| `conformance.moduleTimeoutSeconds` | Max wait for one module. Default 240. |
+
+**Verifier keys (environment variables).** The suite acts as the verifier and needs a JWKS, with private keys, to sign request objects and decrypt encrypted (`direct_post.jwt`) responses. Set it with one of the variables below.
+
+| Variable | Used by | Meaning |
+|---|---|---|
+| `CONFORMANCE_WALLET_JWKS_FILE` | `decentralized_identifier` variants | Path to a file with the JWKS (`{"keys": [...]}`). |
+| `CONFORMANCE_WALLET_JWKS` | same | The JWKS JSON itself; used if the `_FILE` variable is not set. |
+| `CONFORMANCE_X509_WALLET_JWKS_FILE` | both X.509 variants | Path to the certificate-backed JWKS. |
+| `CONFORMANCE_X509_WALLET_JWKS` | same | The JWKS JSON itself; used if the `_FILE` variable is not set. |
+
+The X.509 JWKS needs an ES256 signing key with its `x5c` chain and an ECDH-ES encryption key. In a cluster, supply the JSON from a Secret.
+
+### 3. Build
+
+Same as the regular rig (see [Build Test Automation Code](#build-test-automation-code)):
+
+```sh
+cd api-test
+mvn clean install -Dgpg.skip=true -Dmaven.gitcommitid.skip=true
+```
+
+### 4. Run
+
+**IDE** – run `io.inji.testrig.apirig.mimoto.testrunner.ConformancePlanRunner` with the working directory set to `api-test` and VM options:
+
+```
+-Dmodules=mimoto -Denv.endpoint=https://api-internal.dev-int-inji.mosip.net -Denv.user=api-internal.dev-int-inji -Denv.testLevel=smokeAndRegression
+```
+
+### Adding a plan
+
+1. Create `src/main/resources/mimoto/Conformance/<protocol>/<role>/<PlanName>/` with `config.json` (the suite plan config; `$INJIWEB_AUTHORIZE_URL$` is replaced at run time) and `plan.yml` (`planName`, `driver`, `credentialFormat`, `variants`, `prerequisites`, `modules`).
+2. Add `testNgXmlFiles/conformance/<protocol>/<role>/<PlanName>.xml`: the prerequisite `<test>` blocks, then a `<test>` with `<parameter name="plan" value="<plan key>"/>` running `ConformancePlanTest`. Every id under `prerequisites` must belong to a block in this file.
 
 ---
 

@@ -1,0 +1,30 @@
+{
+    "description": "Inji Web (mimoto) - OID4VP 1.0 Final wallet - mso_mdoc",
+    "client": {
+        "authorization_encrypted_response_alg": "ECDH-ES",
+        "dcql": {
+            "credentials": [
+                {
+                    "id": "DrivingLicenseCredential",
+                    "format": "mso_mdoc",
+                    "meta": {
+                        "doctype_value": "org.iso.18013.5.1.mDL"
+                    },
+                    "require_cryptographic_holder_binding": true,
+                    "multiple": true,
+                    "claims": [
+                        { "path": ["org.iso.18013.5.1", "document_number"] },
+                        { "path": ["org.iso.18013.5.1", "given_name"] },
+                        { "path": ["org.iso.18013.5.1", "birth_date"] },
+                        { "path": ["org.iso.18013.5.1", "family_name"] }
+                    ]
+                }
+            ]
+        },
+        "authorization_encrypted_response_enc": "A256GCM",
+        "jwks": "$CONFORMANCE_WALLET_JWKS$"
+    },
+    "server": {
+        "authorization_endpoint": "$INJIWEB_AUTHORIZE_URL$"
+    }
+}

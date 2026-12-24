@@ -1,0 +1,30 @@
+{
+    "description": "Inji Web (mimoto) - OID4VP 1.0 Final wallet - dc+sd-jwt",
+    "client": {
+        "authorization_encrypted_response_alg": "ECDH-ES",
+        "dcql": {
+            "credentials": [
+                {
+                    "id": "mock_identity_sd_jwt_credential_id",
+                    "format": "dc+sd-jwt",
+                    "meta": {
+                        "vct_values": [
+                            "MockVerifiableCredential_SD_JWT"
+                        ]
+                    },
+                    "claims": [
+                        { "path": ["fullName"] },
+                        { "path": ["email"] },
+                        { "path": ["dateOfBirth"] },
+                        { "path": ["gender"] }
+                    ]
+                }
+            ]
+        },
+        "authorization_encrypted_response_enc": "A256GCM",
+        "jwks": "$CONFORMANCE_WALLET_JWKS$"
+    },
+    "server": {
+        "authorization_endpoint": "$INJIWEB_AUTHORIZE_URL$"
+    }
+}

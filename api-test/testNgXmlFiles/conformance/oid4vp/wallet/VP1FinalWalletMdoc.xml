@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "http://testng.org/testng-1.0.dtd">
+
+<!-- Suite of one conformance plan: its prerequisite tests, then the plan itself. Run by ConformancePlanRunner, which
+     restricts the prerequisite tests to the test cases listed under "prerequisites" in the plan's plan.yml.
+     The file's path below testNgXmlFiles/conformance is the plan key. -->
+<suite name="Mimoto Conformance - VP1FinalWalletMdoc">
+	<listeners>
+		<listener class-name="io.mosip.testrig.apirig.report.EmailableReport" />
+	</listeners>
+
+	<test name="GoogleLoginToken">
+		<parameter name="ymlFile"
+				   value="mimoto/LoginFlow/Authorization/GoogleLoginToken/GoogleLoginToken.yml" />
+		<parameter name="idKeyName" value="sessionCookie" />
+		<classes>
+			<class name="io.inji.testrig.apirig.mimoto.testscripts.SimplePostForAutoGenId" />
+		</classes>
+	</test>
+	<test name="CreateWallet">
+		<parameter name="ymlFile"
+				   value="mimoto/LoginFlow/Wallet/CreateWallet/CreateWallet.yml" />
+		<parameter name="idKeyName" value="walletId,walletName" />
+		<classes>
+			<class name="io.inji.testrig.apirig.mimoto.testscripts.SimplePostForAutoGenId" />
+		</classes>
+	</test>
+	<test name="UnlockWallet">
+		<parameter name="ymlFile"
+				   value="mimoto/LoginFlow/Wallet/UnlockWallet/UnlockWallet.yml" />
+		<parameter name="pathParams" value="walletId" />
+		<classes>
+			<class name="io.inji.testrig.apirig.mimoto.testscripts.PostWithPathParamsAndCookie" />
+		</classes>
+	</test>
+	<test name="IssuersAuthorizeMockCredentialGoogleLogin">
+		<parameter name="ymlFile"
+				   value="mimoto/LoginFlow/DownloadMockMdlCredential/IssuersAuthorize/IssuersAuthorize.yml" />
+		<parameter name="pathParams" value="issuerId" />
+		<parameter name="headers" value="" />
+		<parameter name="idKeyName" value="state,authorizationUrl" />
+		<classes>
+			<class name="io.inji.testrig.apirig.mimoto.testscripts.PostWithPathParamsHeadersAndCookieForAutoGenId" />
+		</classes>
+	</test>
+	<test name="OAuthDetailsMockCredentialGoogleLogin">
+		<parameter name="ymlFile"
+				   value="mimoto/LoginFlow/DownloadMockMdlCredential/OAuthDetailsRequest/OAuthDetailsRequest.yml" />
+		<parameter name="idKeyName" value="transactionId,encodedResp" />
+		<parameter name="prerequisite" value="Yes" />
+		<classes>
+			<class name="io.inji.testrig.apirig.mimoto.testscripts.SimplePostForAutoGenId" />
+		</classes>
+	</test>
+	<test name="AuthenticateMockCredentialGoogleLogin">
+		<parameter name="ymlFile"
+				   value="mimoto/LoginFlow/DownloadMockMdlCredential/AuthenticateUser/AuthenticateUser.yml" />
+		<parameter name="prerequisite" value="Yes" />
+		<classes>
+			<class name="io.inji.testrig.apirig.mimoto.testscripts.PostWithAutogenIdWithOtpGenerate" />
+		</classes>
+	</test>
+	<test name="AuthorizationCodeMockCredentialGoogleLogin">
+		<parameter name="ymlFile"
+				   value="mimoto/LoginFlow/DownloadMockMdlCredential/AuthorizationCode/AuthorizationCode.yml" />
+		<parameter name="idKeyName" value="code" />
+		<parameter name="prerequisite" value="Yes" />
+		<classes>
+			<class name="io.inji.testrig.apirig.mimoto.testscripts.SimplePostForAutoGenId" />
+		</classes>
+	</test>
+	<test name="DownloadMockCredentialGoogleLogin">
+		<parameter name="pathParams" value="walletId" />
+		<parameter name="headers" value="Accept-Language,state" />
+		<parameter name="idKeyName" value="credentialId" />
+		<parameter name="ymlFile"
+				   value="mimoto/LoginFlow/DownloadMockMdlCredential/DownloadIssuerCredential/DownloadIssuerCredential.yml" />
+		<classes>
+			<class name="io.inji.testrig.apirig.mimoto.testscripts.PostWithPathParamsHeadersAndCookieForAutoGenId" />
+		</classes>
+	</test>
+	<test name="OID4VP-Wallet-VP1FinalWalletMdoc">
+		<parameter name="plan" value="oid4vp/wallet/VP1FinalWalletMdoc" />
+		<classes>
+			<class name="io.inji.testrig.apirig.mimoto.testscripts.ConformancePlanTest" />
+		</classes>
+	</test>
+</suite>

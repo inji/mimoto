@@ -1,0 +1,108 @@
+# OID4VP 1.0 Final, test a wallet (alpha), dc+sd-jwt (MockVerifiableCredential_SD_JWT).
+# modules: suite module -> what the tester does in the wallet, and which suite results are acceptable.
+#   present            share the SD-JWT credential and open the verifier's redirect_uri
+#   reject_on_request  the wallet must refuse the request itself (POST /presentations fails)
+#   reject_no_match    valid request nothing satisfies: confirm no matching selection, then reject
+# A module the suite returns but this file doesn't list is skipped. A listed module the suite doesn't
+# return for this variant is skipped too.
+# Negative modules are REVIEW-gated: a human checks the uploaded evidence before certification.
+planName: oid4vp-1final-wallet-test-plan
+driver: oid4vp-wallet
+credentialFormat: dc+sd-jwt
+variants:
+  - name: plain-vp-custom-direct-post-jwt
+    selection:
+      vp_profile: plain_vp
+      credential_format: sd_jwt_vc
+      credential_type: custom
+      client_id_prefix: decentralized_identifier
+      request_method: request_uri_signed
+      response_mode: direct_post.jwt
+    configOverrides:
+      client:
+        client_id: "did:key:z6MktnR3rxsb83HFSQUQCkCj7iwFqdnmt5Gv3sDMsqQJ9aVA"
+  - name: plain-vp-custom-x509-san-dns-direct-post-jwt
+    selection:
+      vp_profile: plain_vp
+      credential_format: sd_jwt_vc
+      credential_type: custom
+      client_id_prefix: x509_san_dns
+      request_method: request_uri_signed
+      response_mode: direct_post.jwt
+    configOverrides:
+      client:
+        client_id: "localhost"
+        jwks: "$CONFORMANCE_X509_WALLET_JWKS$"
+  - name: plain-vp-custom-x509-hash-direct-post-jwt
+    selection:
+      vp_profile: plain_vp
+      credential_format: sd_jwt_vc
+      credential_type: custom
+      client_id_prefix: x509_hash
+      request_method: request_uri_signed
+      response_mode: direct_post.jwt
+    configOverrides:
+      client:
+        jwks: "$CONFORMANCE_X509_WALLET_JWKS$"
+prerequisites:
+  - TC_Mimoto_GoogleLoginToken_01
+  - TC_Mimoto_CreateWallet_01
+  - TC_Mimoto_UnlockWallet_01
+  - TC_Mimoto_AddIdentity_MockSdJwt_01
+  - TC_Mimoto_IssuersAuthorize_GoogleLogin_MockSdJwt_01
+  - TC_Mimoto_OAuthDetailsRequest_GoogleLogin_MockSdJwt_01
+  - TC_Mimoto_AuthenticateUser_GoogleLogin_MockSdJwt_01
+  - TC_Mimoto_AuthorizationCode_GoogleLogin_MockSdJwt_01
+  - TC_Mimoto_DownloadIssuerCredential_GoogleLogin_MockSdJwt_01
+modules:
+  oid4vp-1final-wallet-happy-flow:
+    action: present
+    expectedResult: "PASSED"
+  oid4vp-1final-wallet-alternate-happy-flow:
+    action: present
+    expectedResult: "PASSED|WARNING"
+  oid4vp-1final-wallet-request-uri-method-post:
+    action: present
+    expectedResult: "PASSED|WARNING"
+  oid4vp-1final-wallet-ignores-unusable-encryption-key:
+    action: present
+    expectedResult: "PASSED|WARNING"
+  oid4vp-1final-wallet-no-claims-in-dcql-query:
+    action: present
+    expectedResult: "PASSED|WARNING"
+  oid4vp-1final-wallet-optional-credential-set:
+    action: present
+    expectedResult: "PASSED|WARNING"
+  oid4vp-1final-wallet-fewer-claims-than-available:
+    action: present
+    expectedResult: "PASSED|WARNING"
+  oid4vp-1final-wallet-negative-test-invalid-request-object-signature:
+    action: reject_on_request
+    expectedResult: "REVIEW"
+  oid4vp-1final-wallet-negative-test-invalid-request-object-typ:
+    action: reject_on_request
+    expectedResult: "REVIEW"
+  oid4vp-1final-wallet-negative-test-missing-request-object-typ:
+    action: reject_on_request
+    expectedResult: "REVIEW"
+  oid4vp-1final-wallet-negative-test-mismatched-client-id:
+    action: reject_on_request
+    expectedResult: "REVIEW"
+  oid4vp-1final-wallet-negative-test-invalid-client-id-prefix:
+    action: reject_on_request
+    expectedResult: "REVIEW"
+  oid4vp-1final-wallet-negative-test-redirect-uri-with-direct-post:
+    action: reject_on_request
+    expectedResult: "PASSED|WARNING|REVIEW"
+  oid4vp-1final-wallet-negative-test-missing-nonce:
+    action: reject_on_request
+    expectedResult: "PASSED|WARNING|REVIEW"
+  oid4vp-1final-wallet-negative-test-unknown-transaction-data-type:
+    action: reject_on_request
+    expectedResult: "PASSED|WARNING|REVIEW"
+  oid4vp-1final-wallet-negative-test-required-non-matching-credential:
+    action: reject_no_match
+    expectedResult: "PASSED|WARNING|REVIEW"
+  oid4vp-1final-wallet-negative-test-claim-not-in-credential:
+    action: reject_no_match
+    expectedResult: "PASSED|WARNING|REVIEW"
