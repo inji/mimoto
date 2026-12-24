@@ -136,7 +136,10 @@ public record ConformancePlanConfig(String key, String suitePlanName, String dis
 	}
 
 	private static List<String> toStringList(Object value) {
-		return value instanceof List<?> list ? list.stream().map(Object::toString).toList() : List.of();
+		if (!(value instanceof List<?> list) || list.isEmpty()) {
+			throw new IllegalStateException("'prerequisites' must be a nonempty list in " + PLAN_FILE);
+		}
+		return list.stream().map(Object::toString).toList();
 	}
 
 	private static Map<String, ConformanceModuleScenario> parseScenarios(Object value, String key) {

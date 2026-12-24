@@ -104,6 +104,11 @@ public class ConformancePlanRunner {
 				} catch (Exception e) {
 					logger.error("Unable to finalize or upload conformance reports; local files retained: " + e.getMessage(), e);
 					exitCode = 1;
+					try {
+						reports.writeIndex("FAILED");
+					} catch (IOException indexError) {
+						logger.error("Unable to update conformance run status", indexError);
+					}
 				}
 			}
 		}

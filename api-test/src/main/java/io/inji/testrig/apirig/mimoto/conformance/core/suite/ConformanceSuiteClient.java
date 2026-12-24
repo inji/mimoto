@@ -49,14 +49,16 @@ public class ConformanceSuiteClient {
 
 	private final String baseUrl;
 	private final String apiToken;
+	private final boolean allowUntrustedTls;
 
 	/**
 	 * Creates a client for the suite at baseUrl. A trailing slash is removed. apiToken may be null
 	 * when the suite runs without login.
 	 */
-	public ConformanceSuiteClient(String baseUrl, String apiToken) {
+	public ConformanceSuiteClient(String baseUrl, String apiToken, boolean allowUntrustedTls) {
 		this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
 		this.apiToken = apiToken;
+		this.allowUntrustedTls = allowUntrustedTls;
 	}
 
 	/**
@@ -152,10 +154,18 @@ public class ConformanceSuiteClient {
 	}
 
 	/**
+	 * Certificates are verified unless conformance.allowUntrustedTls is true (for a local suite).
+	 */
+	private RequestSpecification newRequest() {
+		RequestSpecification spec = RestAssured.given();
+		return allowUntrustedTls ? spec.relaxedHTTPSValidation() : spec;
+	}
+
+	/**
 	 * Returns a request that sends the bearer token, when one is configured.
 	 */
 	private RequestSpecification newAuthorizedRequest() {
-		RequestSpecification spec = RestAssured.given().relaxedHTTPSValidation().urlEncodingEnabled(true);
+		RequestSpecification spec = newRequest().urlEncodingEnabled(true);
 		if (apiToken != null && !apiToken.isBlank()) {
 			spec = spec.header("Authorization", "Bearer " + apiToken);
 		}
@@ -370,7 +380,7 @@ public class ConformanceSuiteClient {
 		String fragment = hash >= 0 ? redirectUri.substring(hash) : "";
 		String pageUrl = hash >= 0 ? redirectUri.substring(0, hash) : redirectUri;
 
-		Response pageResponse = sendWithRetry(() -> RestAssured.given().relaxedHTTPSValidation().urlEncodingEnabled(false).get(pageUrl));
+		Response pageResponse = sendWithRetry(() -> newRequest().urlEncodingEnabled(false).get(pageUrl));
 		requireStatus(pageResponse, 200, "GET redirect_uri " + pageUrl);
 		Matcher matcher = IMPLICIT_SUBMIT_URL.matcher(pageResponse.asString());
 		if (!matcher.find()) {
@@ -378,7 +388,7 @@ public class ConformanceSuiteClient {
 		}
 		// Thymeleaf escapes '/' as '\/' inside the page's script.
 		String submitUrl = matcher.group(1).replace("\\/", "/");
-		Response submitResponse = sendWithRetry(() -> RestAssured.given().relaxedHTTPSValidation().contentType("text/plain").body(fragment).post(submitUrl));
+		Response submitResponse = sendWithRetry(() -> newRequest().contentType("text/plain").body(fragment).post(submitUrl));
 		if (submitResponse.getStatusCode() < 200 || submitResponse.getStatusCode() >= 300) {
 			throw new IllegalStateException("POST " + submitUrl + " failed - HTTP " + submitResponse.getStatusCode() + " " + submitResponse.asString());
 		}

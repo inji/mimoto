@@ -169,7 +169,8 @@ public class Oid4vpWalletDriver implements ConformanceModuleDriver {
 	private ConformanceDriverOutcome refusedOrUnexpected(Response presentationResponse, ResponseLog responseLog) {
 		int status = presentationResponse.getStatusCode();
 		String body = presentationResponse.asString().trim();
-		boolean validRefusal = status >= 400 && status < 500 && body.startsWith("{") && !new JSONObject(body).optString("errorCode").isBlank();
+		String errorCode = body.startsWith("{") ? new JSONObject(body).optString("errorCode") : "";
+		boolean validRefusal = status >= 400 && status < 500 && !errorCode.isBlank() && !"wallet_locked".equals(errorCode);
 		return validRefusal ? ConformanceDriverOutcome.refused(responseLog.text()) : ConformanceDriverOutcome.unexpected(responseLog.text(), "mimoto did not refuse the authorization request with a valid error: HTTP " + status + " " + body);
 	}
 

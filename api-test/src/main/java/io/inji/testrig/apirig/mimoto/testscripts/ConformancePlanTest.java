@@ -110,7 +110,7 @@ public class ConformancePlanTest extends MimotoUtil implements ITest {
 			throw new IllegalStateException("Conformance report directory was not supplied by ConformancePlanRunner");
 		}
 		reportFolder = new File(reportDirectory);
-		suite = new ConformanceSuiteClient(ConformanceConfig.suiteBaseUrl(), ConformanceConfig.suiteApiToken());
+		suite = new ConformanceSuiteClient(ConformanceConfig.suiteBaseUrl(), ConformanceConfig.suiteApiToken(), ConformanceConfig.allowUntrustedTls());
 		setUpPlan();
 
 		Set<String> moduleNames = new LinkedHashSet<>(plan.moduleScenarios().keySet());

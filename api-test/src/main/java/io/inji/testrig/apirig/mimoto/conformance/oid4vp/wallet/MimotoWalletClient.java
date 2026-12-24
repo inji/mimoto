@@ -134,7 +134,9 @@ public class MimotoWalletClient {
 			case "PATCH" -> request.patch(url);
 			default -> request.get(url);
 		};
-		GlobalMethods.reportResponse(response.getHeaders().asList().toString(), url, response);
+		String reportedHeaders = response.getHeaders().asList().stream()
+				.filter(h -> !"Set-Cookie".equalsIgnoreCase(h.getName())).toList().toString();
+		GlobalMethods.reportResponse(reportedHeaders, url, response);
 		logger.info(method + " " + url + " -> " + response.getStatusCode());
 		return response;
 	}

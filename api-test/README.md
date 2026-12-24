@@ -223,6 +223,7 @@ Declare each `conformance.*` key in this file (a blank value is fine). An enviro
 |---|---|
 | `conformance.baseUrl` | Required. URL the rig uses to call the suite (e.g. `https://localhost:8443` or the hosted suite URL). |
 | `conformance.apiToken` | Only for a suite that requires login. |
+| `conformance.allowUntrustedTls` | Default `false` (certificates verified). Set `true` only for a local suite with a self-signed certificate, e.g. `https://localhost:8443`. |
 | `conformance.plans` | Comma separated plan keys to run. Empty runs all plans. |
 | `conformance.modules` | Comma separated suite module names to run, e.g. `oid4vp-1final-wallet-happy-flow`. Empty runs all. |
 | `conformance.moduleTimeoutSeconds` | Max wait for one module. Default 240. |

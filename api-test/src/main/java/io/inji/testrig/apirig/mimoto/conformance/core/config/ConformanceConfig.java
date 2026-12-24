@@ -34,6 +34,14 @@ public final class ConformanceConfig {
 	}
 
 	/**
+	 * True only when conformance.allowUntrustedTls is "true"; default false, so certificates are verified.
+	 */
+	public static boolean allowUntrustedTls() {
+		String value = MimotoConfigManager.getDefinedProperty("conformance.allowUntrustedTls");
+		return value != null && Boolean.parseBoolean(value.trim());
+	}
+
+	/**
 	 * Returns the per-module timeout in seconds, or the default when not configured.
 	 */
 	public static int moduleTimeoutSeconds() {
